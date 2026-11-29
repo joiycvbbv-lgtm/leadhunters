@@ -25,6 +25,8 @@ export type Lead = {
   siteKind: "none" | "social" | "site";
   /** quando o Google Places retornou estes dados; não valida se o site continua ativo */
   observedAt: string;
+  /** Google Place ID, usado para solicitar metadados de foto atuais. */
+  placeId?: string | null;
   /** URL temporária de foto do Google Places; não deve ser persistida. */
   photoUrl?: string | null;
   photoAttribution?: { label: string; url: string | null } | null;
@@ -146,6 +148,7 @@ function toLead(place: Place, index: number, city: string): Lead | null {
     "Empresa";
   return {
     id: place.id || `place-${index}`,
+    placeId: place.id || null,
     name: place.displayName?.text || "Sem nome",
     category: category.replace(/_/g, " "),
     phone,
@@ -311,6 +314,62 @@ export const searchPlaces = createServerFn({ method: "POST" })
       delete lead.photoName;
     }
     return { ok: true, leads, scanned, withSite, asked: allowedQuantity, usage: { used, limit } };
+  });
+
+
+export type LeadPhotoLookup =
+  | { ok: true; photoUrl: string | null; photoAttribution: { label: string; url: string | null } | null }
+  | { ok: false; error: string };
+
+/** Busca a foto atual quando um lead salvo precisa de imagem. Não guarda nomes nem arquivos do Google. */
+export const getLeadPhoto = createServerFn({ method: "POST" })
+  .validator((data: { key: string; deviceId: string; placeId: string }) => ({
+    key: String(data?.key ?? ""),
+    deviceId: String(data?.deviceId ?? ""),
+    placeId: String(data?.placeId ?? "").trim().slice(0, 255),
+  }))
+  .handler(async ({ data }): Promise<LeadPhotoLookup> => {
+    const apiKey = getPlacesKey();
+    if (!apiKey) return { ok: false, error: "FOTO_INDISPONIVEL" };
+    if (!/^[A-Za-z0-9_-]{1,255}$/.test(data.placeId)) {
+      return { ok: true, photoUrl: null, photoAttribution: null };
+    }
+    const { checkAccess } = await import("./keys.server");
+    const access = await checkAccess(data.key, data.deviceId, false);
+    if (!access.ok) return { ok: false, error: access.code };
+
+    try {
+      const detailsUrl = new URL("https://places.googleapis.com/v1/places/" + encodeURIComponent(data.placeId));
+      const detailsResponse = await fetch(detailsUrl, {
+        headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": "photos" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!detailsResponse.ok) return { ok: true, photoUrl: null, photoAttribution: null };
+      const details = (await detailsResponse.json().catch(() => null)) as {
+        photos?: Array<{
+          name?: string;
+          authorAttributions?: Array<{ displayName?: string; uri?: string }>;
+        }>;
+      } | null;
+      const photo = details?.photos?.[0];
+      const name = String(photo?.name ?? "");
+      if (!/^places\/[^/]+\/photos\/[^/]+$/.test(name)) {
+        return { ok: true, photoUrl: null, photoAttribution: null };
+      }
+      const expires = Date.now() + 15 * 60 * 1000;
+      const { signPlacePhoto } = await import("./place-photo-signature.server");
+      const signature = signPlacePhoto(name, expires, apiKey);
+      const attribution = photo?.authorAttributions?.[0];
+      return {
+        ok: true,
+        photoUrl: "/api/place-photo?name=" + encodeURIComponent(name) + "&expires=" + expires + "&signature=" + signature,
+        photoAttribution: attribution?.displayName
+          ? { label: attribution.displayName.slice(0, 120), url: attribution.uri || null }
+          : null,
+      };
+    } catch {
+      return { ok: true, photoUrl: null, photoAttribution: null };
+    }
   });
 
 export const checkAccessKey = createServerFn({ method: "POST" })

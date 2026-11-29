@@ -32,6 +32,11 @@ export type SavedLead = {
   step?: number;
   website?: string | null;
   siteKind?: "none" | "social" | "site";
+  /** Google Place ID; permitido para solicitar fotos novas sem guardar a foto. */
+  placeId?: string | null;
+  /** Dados temporários apenas enquanto a busca/prévia está aberta; nunca persistir no pipeline. */
+  photoUrl?: string | null;
+  photoAttribution?: { label: string; url: string | null } | null;
   /** quando os dados foram retornados pelo Google Places */
   observedAt?: string;
 };
