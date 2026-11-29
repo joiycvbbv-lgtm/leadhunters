@@ -43,8 +43,11 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { checkAccessKey, searchPlaces, type KeyCheck, type Lead } from "@/lib/leads.functions";
+import { checkAccessKey, getLeadPhoto, searchPlaces, type KeyCheck, type Lead } from "@/lib/leads.functions";
 import { authenticateEmail } from "@/lib/email-auth.functions";
+import { authenticateGoogleSession } from "@/lib/google-auth.functions";
+import { authEnabled, signIn as brokerSignIn, signOut as brokerSignOut } from "@/lib/auth/client";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { aiLeadMessage } from "@/lib/ai.functions";
 import { loadCloud, saveCloud, type CloudData } from "@/lib/cloud.functions";
 import { getIntegrationStatus, type IntegrationStatus } from "@/lib/integrations.functions";
@@ -77,7 +80,6 @@ import {
   loadPrefs,
   loadPipeline,
   loadRecent,
-  loadTheme,
   loadCustomMessages,
   loadSearchActivity,
   loadProfilePhoto,
@@ -807,6 +809,101 @@ function SkeletonCards() {
   );
 }
 
+const SavedLeadPhoto = memo(function SavedLeadPhoto({
+  lead,
+  accessKey,
+  deviceId,
+  className = "size-16",
+}: {
+  lead: Pick<SavedLead, "id" | "name" | "placeId" | "observedAt" | "mapsUrl" | "photoUrl" | "photoAttribution">;
+  accessKey: string;
+  deviceId: string;
+  className?: string;
+}) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const requestedRef = useRef(false);
+  const retryRef = useRef(0);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(lead.photoUrl ?? null);
+  const [attribution, setAttribution] = useState(lead.photoAttribution ?? null);
+  const [loading, setLoading] = useState(false);
+  const placeId = lead.placeId || (lead.observedAt && /^[A-Za-z0-9_-]{1,255}$/.test(lead.id) ? lead.id : "");
+
+  const refresh = useCallback(async () => {
+    if (!placeId || !accessKey || !deviceId) return;
+    setLoading(true);
+    try {
+      const result = await getLeadPhoto({ data: { key: accessKey, deviceId, placeId } });
+      if (result.ok) {
+        setPhotoUrl(result.photoUrl);
+        setAttribution(result.photoAttribution);
+      }
+    } catch {
+      /* A foto é complementar; o lead continua visível mesmo se a API não responder. */
+    } finally {
+      setLoading(false);
+    }
+  }, [placeId, accessKey, deviceId]);
+
+  useEffect(() => {
+    if (photoUrl || !placeId || !accessKey || !deviceId || requestedRef.current) return;
+    const node = frameRef.current;
+    if (!node) return;
+    const load = () => {
+      if (requestedRef.current) return;
+      requestedRef.current = true;
+      void refresh();
+    };
+    if (typeof IntersectionObserver === "undefined") {
+      load();
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        load();
+      }
+    }, { rootMargin: "180px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [photoUrl, placeId, accessKey, deviceId, refresh]);
+
+  return (
+    <div ref={frameRef} className={`saved-lead-photo relative shrink-0 overflow-hidden rounded-xl border border-border bg-primary-soft ${className}`}>
+      {photoUrl ? (
+        <>
+          <img
+            src={photoUrl}
+            alt={`Estabelecimento ${lead.name}`}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="size-full object-cover"
+            onError={() => {
+              if (retryRef.current === 0 && placeId) {
+                retryRef.current = 1;
+                requestedRef.current = false;
+                setPhotoUrl(null);
+              }
+            }}
+          />
+          <a
+            href={attribution?.url || lead.mapsUrl || undefined}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={attribution?.label ? `Foto: ${attribution.label}` : "Abrir estabelecimento no Google Maps"}
+            className="absolute inset-x-0 bottom-0 truncate bg-slate-950/65 px-1 py-0.5 text-center text-[9px] text-white"
+          >
+            {attribution?.label || "Google Maps"}
+          </a>
+        </>
+      ) : loading ? (
+        <Loader2 className="absolute inset-0 m-auto size-5 animate-spin text-primary" aria-label="Carregando foto" />
+      ) : (
+        <Building2 className="absolute inset-0 m-auto size-7 text-primary/55" aria-hidden="true" />
+      )}
+    </div>
+  );
+});
+
 const LeadCard = memo(function LeadCard({
   lead,
   city,
@@ -835,9 +932,11 @@ const LeadCard = memo(function LeadCard({
             ) : (
               <Building2 className="absolute inset-0 m-auto size-8 text-primary/50" />
             )}
-            {lead.photoAttribution && (
+            {lead.photoUrl && (
               <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/65 px-1 py-0.5 text-center text-[9px] text-white">
-                {lead.photoAttribution.url ? <a href={lead.photoAttribution.url} target="_blank" rel="noreferrer">{lead.photoAttribution.label}</a> : lead.photoAttribution.label}
+                <a href={lead.photoAttribution?.url || lead.mapsUrl || undefined} target="_blank" rel="noreferrer">
+                  {lead.photoAttribution?.label || "Google Maps"}
+                </a>
               </figcaption>
             )}
           </figure>
@@ -968,6 +1067,8 @@ const PipelineRow = memo(function PipelineRow({
   onSite,
   onAiMessage,
   aiBusyId,
+  accessKey,
+  deviceId,
 }: {
   lead: SavedLead;
   message: string;
@@ -983,6 +1084,8 @@ const PipelineRow = memo(function PipelineRow({
   onSite?: (id: string) => void;
   onAiMessage?: (lead: SavedLead) => void;
   aiBusyId?: string;
+  accessKey: string;
+  deviceId: string;
 }) {
   const follow = followState(lead.followUp, today);
   const active = lead.status !== "fechado" && lead.status !== "perdido";
@@ -991,7 +1094,9 @@ const PipelineRow = memo(function PipelineRow({
   return (
     <article className={`lead-card fade-up p-4 ${card}`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-3">
+          <SavedLeadPhoto lead={lead} accessKey={accessKey} deviceId={deviceId} className="size-14 sm:size-16" />
+          <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-2 font-semibold">
             {onSelect && (
               <input
@@ -1039,6 +1144,7 @@ const PipelineRow = memo(function PipelineRow({
               {lead.notes && <span className="max-w-xs truncate text-xs text-muted">{lead.notes}</span>}
             </div>
           ) : null}
+          </div>
         </div>
         <div className="pipeline-row-actions flex flex-wrap items-center gap-2">
           <select
@@ -1117,6 +1223,8 @@ const KanbanBoard = memo(function KanbanBoard({
   message,
   followMessage,
   today,
+  accessKey,
+  deviceId,
   onStatus,
   onNotes,
   onContact,
@@ -1125,6 +1233,8 @@ const KanbanBoard = memo(function KanbanBoard({
   message: string;
   followMessage: string;
   today: string;
+  accessKey: string;
+  deviceId: string;
   onStatus: (id: string, status: Status) => void;
   onNotes: (id: string) => void;
   onContact: (id: string) => void;
@@ -1167,8 +1277,13 @@ const KanbanBoard = memo(function KanbanBoard({
                     onDragStart={(event) => event.dataTransfer.setData("text/plain", lead.id)}
                     className="cursor-grab rounded-xl border border-border bg-surface p-3 text-sm shadow-sm active:cursor-grabbing"
                   >
-                    <p className="truncate font-semibold">{lead.name}</p>
-                    <p className="text-xs text-muted">{formatPhone(lead.phone)}</p>
+                    <div className="flex items-center gap-2">
+                      <SavedLeadPhoto lead={lead} accessKey={accessKey} deviceId={deviceId} className="size-12" />
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{lead.name}</p>
+                        <p className="text-xs text-muted">{formatPhone(lead.phone)}</p>
+                      </div>
+                    </div>
                     {follow && active && (
                       <p className={`mt-1 text-xs font-bold ${follow === "atrasado" ? "text-danger" : "text-primary"}`}>
                         {follow === "atrasado" ? "Retorno atrasado" : follow === "hoje" ? "Retorno hoje" : `Retorno ${brDate(lead.followUp!)}`}
@@ -1214,6 +1329,7 @@ const KanbanBoard = memo(function KanbanBoard({
 });
 
 export function LeadApp() {
+  const { user: authUser, isPending: authPending } = useCurrentUserState();
   const [tab, setTab] = useState<Tab>("inicio");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -1286,6 +1402,8 @@ export function LeadApp() {
   const [tourStep, setTourStep] = useState(0);
   const [installEvent, setInstallEvent] = useState<{ prompt: () => Promise<void> } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const googleProvisionedFor = useRef("");
+  const suppressGoogleProvision = useRef(false);
   const [ticket, setTicket] = useState(1500);
   const [message, setMessage] = useState(DEFAULT_MSG);
   const [followMessage, setFollowMessage] = useState(DEFAULT_FOLLOW_MSG);
@@ -1366,7 +1484,8 @@ export function LeadApp() {
     setDailyGoal(loadDailyGoal() || 20);
     setRecent(loadRecent());
     setAnnDismissed(loadAnnDismissed());
-    const savedTheme = loadTheme();
+    const savedTheme: Theme = "light";
+    saveTheme(savedTheme);
     setTheme(savedTheme);
     const device = getDeviceId();
     setDeviceId(device);
@@ -1419,6 +1538,42 @@ export function LeadApp() {
       .catch(() => undefined)
       .finally(() => setReady(true));
   }, []);
+
+  useEffect(() => {
+    if (!ready || authPending || !authUser || authUser.isDevFallback || !deviceId || accessKey || suppressGoogleProvision.current) return;
+    if (googleProvisionedFor.current === authUser.id) return;
+    googleProvisionedFor.current = authUser.id;
+    let cancelled = false;
+    setAuthBusy(true);
+    setAuthError("");
+    authenticateGoogleSession({ data: { deviceId } })
+      .then((result) => {
+        if (cancelled) return;
+        if (!result.ok) {
+          const messages: Record<string, string> = {
+            GOOGLE_NAO_VERIFICADO: "O Google não confirmou este e-mail. Tente uma conta Google verificada.",
+            CONTA_JA_VINCULADA: "Esta licença já está vinculada a outra conta. Entre com a conta original.",
+          };
+          setAuthError(messages[result.code] ?? accessMessage(result.code));
+          return;
+        }
+        saveAccessKey(result.token);
+        setAccessKey(result.token);
+        setInfo(result.info);
+        if (authUser.displayName) {
+          saveUserName(authUser.displayName);
+          setUserName(authUser.displayName);
+        }
+        setStep("app");
+      })
+      .catch(() => {
+        if (!cancelled) setAuthError("Não consegui concluir o acesso pelo Google. Tente novamente.");
+      })
+      .finally(() => {
+        if (!cancelled) setAuthBusy(false);
+      });
+    return () => { cancelled = true; };
+  }, [ready, authPending, authUser?.id, authUser?.isDevFallback, authUser?.displayName, deviceId, accessKey]);
 
   useEffect(() => {
     if (ready) savePipeline(pipeline);
@@ -1965,6 +2120,7 @@ export function LeadApp() {
 
   function withoutTemporaryPhoto(lead: Lead) {
     const saved = { ...lead };
+    if (!saved.placeId && saved.observedAt && /^[A-Za-z0-9_-]{1,255}$/.test(saved.id)) saved.placeId = saved.id;
     delete saved.photoUrl;
     delete saved.photoAttribution;
     delete saved.photoName;
@@ -2249,7 +2405,8 @@ export function LeadApp() {
         });
         setCustomMessages(rows); saveCustomMessages(rows);
       }
-      if (backup.theme === "light" || backup.theme === "dark") { setTheme(backup.theme); saveTheme(backup.theme); }
+      setTheme("light");
+      saveTheme("light");
       if (typeof backup.userName === "string") { const value = backup.userName.trim().slice(0, 100); setUserName(value); setProfileNameDraft(value); saveUserName(value); }
       if (backup.preferences && typeof backup.preferences === "object") {
         const prefs = backup.preferences;
@@ -2400,6 +2557,24 @@ export function LeadApp() {
     setInstallEvent(null);
   }
 
+  async function startGoogleAuth() {
+    if (authBusy || !deviceId) return;
+    setAuthBusy(true);
+    setAuthError("");
+    suppressGoogleProvision.current = false;
+    googleProvisionedFor.current = "";
+    if (!authEnabled) {
+      window.location.href = "/api/google/start?d=" + encodeURIComponent(deviceId);
+      return;
+    }
+    try {
+      await brokerSignIn("grok-google", { callbackURL: "/app", errorCallbackURL: "/app" });
+    } catch {
+      setAuthError("Não consegui conectar ao Google agora. Tente novamente ou entre com e-mail e senha.");
+      setAuthBusy(false);
+    }
+  }
+
   async function submitEmailAuth() {
     if (authBusy || !deviceId) return;
     setAuthBusy(true);
@@ -2423,6 +2598,7 @@ export function LeadApp() {
       setInfo(result.info);
       setAuthPassword("");
       setStep("app");
+      if (window.location.pathname === "/login") window.history.replaceState(null, "", "/app");
     } catch {
       setAuthError("Não consegui acessar sua conta agora. Tente novamente.");
     } finally {
@@ -2431,6 +2607,10 @@ export function LeadApp() {
   }
 
   function logout(message = "") {
+    if (authUser && !authUser.isDevFallback) {
+      suppressGoogleProvision.current = true;
+      void brokerSignOut("/app").catch(() => setAuthError("Não consegui encerrar a sessão Google. Tente novamente."));
+    }
     clearAccessKey();
     clearLocalData();
     setAccessKey("");
@@ -2620,10 +2800,9 @@ export function LeadApp() {
             <div className="mb-4 flex items-center gap-3 text-xs text-muted"><span className="h-px flex-1 bg-border"/>ou<span className="h-px flex-1 bg-border"/></div>
             <button
               type="button"
-              onClick={() => {
-                window.location.href = `/api/google/start?d=${encodeURIComponent(deviceId)}`;
-              }}
-              className="login-google flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface text-sm font-semibold text-fg transition hover:border-primary"
+              onClick={() => void startGoogleAuth()}
+              disabled={authBusy || !deviceId}
+              className="login-google flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface text-sm font-semibold text-fg transition hover:border-primary disabled:opacity-60"
             >
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                 <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9Z" />
@@ -2631,7 +2810,7 @@ export function LeadApp() {
                 <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1Z" />
                 <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.5 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.8 3.6-4.9 6.7-4.9Z" />
               </svg>
-              Entrar com Google
+              {authBusy ? "Conectando ao Google…" : "Entrar com Google"}
             </button>
             <div className="login-plan mt-5 rounded-2xl border border-primary/20 bg-primary-soft/50 p-4">
               <p className="flex items-center gap-2 text-sm font-bold text-fg"><ShieldCheck className="size-4 text-primary" /> Plano grátis incluído</p>
@@ -3478,6 +3657,8 @@ export function LeadApp() {
                     onRemove={removeLead}
                     onCopy={copyText}
                     onContact={markContact}
+                    accessKey={accessKey}
+                    deviceId={deviceId}
                     onSite={openSiteEditor}
                     onAiMessage={draftAiLeadMessage}
                     aiBusyId={aiLeadBusyId}
@@ -3642,6 +3823,8 @@ export function LeadApp() {
               message={message}
               followMessage={followMessage}
               today={today}
+              accessKey={accessKey}
+              deviceId={deviceId}
               onStatus={setStatus}
               onNotes={setOpenId}
               onContact={markContact}
@@ -3660,6 +3843,8 @@ export function LeadApp() {
                 onRemove={removeLead}
                 onCopy={copyText}
                 onContact={markContact}
+                accessKey={accessKey}
+                deviceId={deviceId}
                 selected={selected.has(lead.id)}
                 onSelect={toggleSelect}
                 onSite={openSiteEditor}

@@ -185,6 +185,23 @@ function safeImage(value: string) {
   return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : "";
 }
 
+function safePreviewPhoto(value: string) {
+  if (!value || value.length > 4096) return "";
+  try {
+    const url = new URL(value, "https://lead-preview.invalid");
+    const allowedKeys = new Set(["name", "expires", "signature"]);
+    if (url.origin !== "https://lead-preview.invalid" || url.pathname !== "/api/place-photo") return "";
+    if ([...url.searchParams.keys()].some((key) => !allowedKeys.has(key))) return "";
+    const name = url.searchParams.get("name") || "";
+    const expires = url.searchParams.get("expires") || "";
+    const signature = url.searchParams.get("signature") || "";
+    if (!/^places\/[^/]+\/photos\/[^/]+$/.test(name) || !/^\d{10,16}$/.test(expires) || !/^[A-Za-z0-9_-]{16,200}$/.test(signature)) return "";
+    return url.pathname + url.search;
+  } catch {
+    return "";
+  }
+}
+
 /** Garante que os dados são seguros e dentro dos limites antes de publicar. */
 export function sanitizeSite(raw: Partial<SiteData>): SiteData {
   const text = (value: unknown, max: number) => String(value ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, max);
@@ -267,8 +284,20 @@ const ICON = {
   arrow: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>',
 };
 
-export function buildSite(input: SiteData): string {
+export function buildSite(
+  input: SiteData,
+  previewOptions: { photoUrl?: string | null; photoAttribution?: { label: string; url: string | null } | null; mapsUrl?: string | null } = {},
+): string {
   const d = sanitizeSite(input);
+  const previewPhoto = d.photos.length ? "" : safePreviewPhoto(previewOptions.photoUrl || "");
+  if (previewPhoto) d.photos = [previewPhoto];
+  const creditLabel = esc(String(previewOptions.photoAttribution?.label || "Google Maps").slice(0, 120));
+  const creditHref = safeUrl(String(previewOptions.photoAttribution?.url || previewOptions.mapsUrl || ""));
+  const photoCredit = previewPhoto
+    ? creditHref
+      ? `<p class="photo-credit">Foto: <a href="${esc(creditHref)}" target="_blank" rel="noopener noreferrer">${creditLabel}</a></p>`
+      : `<p class="photo-credit">Foto via Google Maps</p>`
+    : "";
   const preset = PRESETS[d.kind];
   const theme = THEME[d.design];
   const font = FONTS[d.design];
@@ -357,7 +386,7 @@ ${hours.length ? `<p>${ICON.clock}<span data-today>${esc(hours[0] ?? "")}</span>
 </aside>`;
 
   const hero = hasPhotos
-    ? `<header class="hero photo hero-${d.kind} design-${d.design}"><img class="hero-img" src="${d.photos[0]}" alt="${name}" fetchpriority="high"><div class="shade"></div><div class="wrap hero-in"><div class="hero-copy"><p class="meta">${heroMeta}</p><h1>${name}</h1>${d.tagline ? `<p class="lead">${esc(d.tagline)}</p>` : ""}${heroActions}</div></div></header>`
+    ? `<header class="hero photo hero-${d.kind} design-${d.design}"><img class="hero-img" src="${d.photos[0]}" alt="${name}" fetchpriority="high"><div class="shade"></div><div class="wrap hero-in"><div class="hero-copy"><p class="meta">${heroMeta}</p><h1>${name}</h1>${d.tagline ? `<p class="lead">${esc(d.tagline)}</p>` : ""}${heroActions}</div></div>${photoCredit}</header>`
     : `<header class="hero type hero-${d.kind} design-${d.design}"><div class="wrap hero-in"><div class="hero-copy"><p class="meta">${heroMeta}</p><h1>${name}</h1>${d.tagline ? `<p class="lead">${esc(d.tagline)}</p>` : ""}${heroActions}</div>${facts}</div></header>`;
 
   const autoAbout = [
@@ -437,7 +466,7 @@ html[data-mode="light"] .top{background:rgba(250,248,244,.9)}
 .hero.type .hero-in{display:grid;grid-template-columns:1.5fr .9fr;gap:48px;align-items:end}
 .facts{border-left:2px solid var(--accent);padding-left:22px;display:grid;gap:14px;font-size:16px}.facts p,.info p{display:flex;gap:12px;align-items:flex-start}.facts svg,.info svg{flex:none;margin-top:4px;color:var(--accent)}
 .hero.photo{min-height:min(86vh,760px);display:flex;align-items:flex-end;color:#fff}.hero.photo .hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.hero.photo .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.28) 0%,rgba(0,0,0,.18) 35%,rgba(0,0,0,.72) 100%)}
+.hero.photo .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.28) 0%,rgba(0,0,0,.18) 35%,rgba(0,0,0,.72) 100%)}.photo-credit{position:absolute;right:16px;bottom:12px;z-index:2;max-width:calc(100% - 32px);margin:0;padding:5px 8px;border-radius:999px;background:rgba(0,0,0,.48);color:#fff;font-size:10px}.photo-credit a{color:#fff;text-decoration:underline;text-underline-offset:2px}
 .hero.photo .hero-in{position:relative;padding:120px 0 clamp(36px,6vw,72px);width:min(1120px,100% - 40px);margin-inline:auto}.hero.photo .meta,.hero.photo .lead{color:rgba(255,255,255,.86)}.hero.photo .chip{color:#fff;border-color:rgba(255,255,255,.4)}.hero.photo .btn.ghost{color:#fff;border-color:rgba(255,255,255,.55)}
 .sec{padding:clamp(68px,9vw,116px) 0;position:relative}.sec.alt{background:var(--card);border-block:1px solid var(--line)}.sec .wrap>h2{max-width:14ch}.sec .eyebrow{display:flex;align-items:center;gap:12px}.sec .eyebrow:after{content:"";width:34px;height:1px;background:var(--accent);opacity:.7}
 .eyebrow{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700;margin-bottom:14px}

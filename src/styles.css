@@ -2863,3 +2863,328 @@ html[data-theme][data-theme] body a[role="button"]:hover {
     transform: none !important;
   }
 }
+
+
+/* LeadHunter light-blue and white design system */
+:root,
+html[data-theme] {
+  color-scheme: light !important;
+  --color-bg: #f5faff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f0f7fd;
+  --color-fg: #18344b;
+  --color-muted: #617b91;
+  --color-primary: #2688c8;
+  --color-primary-deep: #176da8;
+  --color-primary-soft: #e5f3fd;
+  --color-primary-fg: #ffffff;
+  --color-accent: #2386c4;
+  --color-danger: #c94b5c;
+  --color-border: #d8e8f5;
+  --lh-bg: #f5faff;
+  --lh-panel: #ffffff;
+  --lh-panel-strong: #ffffff;
+  --lh-border: #d8e8f5;
+  --lh-slate: #2688c8;
+  --lh-slate-soft: #e5f3fd;
+  --lh-text: #18344b;
+  --lh-muted: #617b91;
+}
+
+html,
+html[data-theme="dark"],
+html[data-theme="light"],
+body {
+  color-scheme: light !important;
+  background: #f5faff !important;
+  color: #18344b !important;
+}
+body {
+  background-image:
+    radial-gradient(ellipse 52% 38% at 92% 0%, rgba(93, 177, 226, .12), transparent 72%),
+    radial-gradient(ellipse 42% 35% at 0% 68%, rgba(145, 204, 239, .10), transparent 72%),
+    linear-gradient(180deg, #f8fcff 0%, #f2f8fd 100%) !important;
+  background-attachment: fixed;
+}
+
+.glass-panel,
+.app-card,
+html[data-theme] .glass-panel,
+html[data-theme] .app-card {
+  border-color: #dceaf5 !important;
+  color: #18344b !important;
+  background: #ffffff !important;
+  box-shadow: 0 12px 32px -24px rgba(39, 103, 150, .26), 0 1px 2px rgba(24, 62, 91, .04) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.glass-panel::before,
+html[data-theme] .glass-panel::before {
+  content: none !important;
+  display: none !important;
+}
+.glass-panel:hover,
+.app-card:hover {
+  border-color: #c4def0 !important;
+}
+header.glass-panel,
+html[data-theme] header.glass-panel {
+  background: #ffffff !important;
+}
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea,
+html[data-theme] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme] select,
+html[data-theme] textarea {
+  color: #18344b !important;
+  border-color: #d6e6f2 !important;
+  background: #ffffff !important;
+  box-shadow: inset 0 1px 2px rgba(29, 83, 125, .035) !important;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #8298aa !important;
+}
+input:focus,
+select:focus,
+textarea:focus,
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline-color: #4b9fd5 !important;
+  border-color: #61aee0 !important;
+  box-shadow: 0 0 0 3px rgba(38, 136, 200, .14) !important;
+}
+select option {
+  color: #18344b;
+  background: #ffffff;
+}
+
+/* Keep the login screen legible and on the same blue-white palette. */
+.login-shell,
+html[data-theme] .login-shell {
+  background:
+    radial-gradient(ellipse 48% 44% at 8% 0%, rgba(118, 192, 233, .20), transparent 70%),
+    radial-gradient(ellipse 42% 40% at 98% 100%, rgba(164, 215, 246, .20), transparent 70%),
+    #f4f9fe !important;
+}
+.login-story,
+html[data-theme] .login-story {
+  color: #18344b !important;
+  background: linear-gradient(145deg, #e7f4fd, #f8fcff 65%, #eaf5fc) !important;
+  border: 1px solid #d7e9f6 !important;
+  box-shadow: 0 18px 50px -32px rgba(31, 105, 157, .28) !important;
+}
+.login-story .text-white,
+.login-story .text-white\/60,
+.login-story .text-white\/70,
+.login-demo-card .text-white,
+.login-demo-card .text-white\/60 {
+  color: #385a75 !important;
+}
+.login-orb-one,
+.login-orb-two {
+  background: rgba(73, 164, 216, .12) !important;
+}
+.login-demo-card {
+  border-color: #d3e7f5 !important;
+  background: rgba(255,255,255,.84) !important;
+}
+.login-panel,
+html[data-theme] .login-panel {
+  color: #18344b !important;
+  border-color: #d6e8f5 !important;
+  background: #ffffff !important;
+  box-shadow: 0 20px 56px -34px rgba(35, 101, 151, .28) !important;
+}
+.login-panel h1,
+.login-panel label,
+.login-panel strong {
+  color: #18344b !important;
+}
+.login-panel .text-muted {
+  color: #617b91 !important;
+}
+.login-panel input:not([type="checkbox"]):not([type="radio"]) {
+  color: #18344b !important;
+  border-color: #d6e6f2 !important;
+  background: #ffffff !important;
+}
+.login-panel button[type="submit"],
+html[data-theme] .login-panel button[type="submit"] {
+  color: #ffffff !important;
+  border-color: #2688c8 !important;
+  background: linear-gradient(135deg, #37a0df, #176da8) !important;
+  box-shadow: 0 10px 24px -14px rgba(23, 109, 168, .62) !important;
+}
+.login-panel button[type="submit"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #248ac9, #155f96) !important;
+}
+.login-panel .login-google {
+  color: #244862 !important;
+  border-color: #d5e6f2 !important;
+  background: #ffffff !important;
+}
+.login-panel .login-switch {
+  color: #176da8 !important;
+}
+
+/* Remove leftover green, teal, and WhatsApp action colors throughout all screens. */
+[class*="bg-emerald"],
+[class*="bg-green-"],
+[class*="bg-teal-"],
+[class*="bg-whatsapp"] {
+  color: #ffffff !important;
+  border-color: #2688c8 !important;
+  background-color: #2688c8 !important;
+}
+[class*="from-emerald"],
+[class*="from-green-"],
+[class*="from-teal-"],
+[class*="to-emerald"],
+[class*="to-green-"],
+[class*="to-teal-"] {
+  background-image: linear-gradient(135deg, #37a0df, #176da8) !important;
+}
+[class*="text-emerald"],
+[class*="text-green-"],
+[class*="text-teal-"] {
+  color: #176da8 !important;
+}
+[class*="border-emerald"],
+[class*="border-green-"],
+[class*="border-teal-"] {
+  border-color: #badcf1 !important;
+}
+button[class*="from-primary"],
+a[class*="from-primary"],
+button[class*="bg-emerald"],
+button[class*="bg-green-"],
+button[class*="bg-teal-"],
+button[class*="bg-whatsapp"],
+a[class*="bg-emerald"],
+a[class*="bg-green-"],
+a[class*="bg-teal-"],
+a[class*="bg-whatsapp"],
+[role="button"][class*="bg-emerald"],
+[role="button"][class*="bg-green-"],
+[role="button"][class*="bg-teal-"],
+[role="button"][class*="bg-whatsapp"] {
+  border-color: #2688c8 !important;
+  background-color: #2688c8 !important;
+  background-image: linear-gradient(135deg, #37a0df, #176da8) !important;
+  color: #ffffff !important;
+}
+button[class*="from-primary"]:hover:not(:disabled),
+a[class*="from-primary"]:hover,
+button[class*="bg-emerald"]:hover:not(:disabled),
+button[class*="bg-green-"]:hover:not(:disabled),
+button[class*="bg-teal-"]:hover:not(:disabled),
+button[class*="bg-whatsapp"]:hover:not(:disabled),
+a[class*="bg-emerald"]:hover,
+a[class*="bg-green-"]:hover,
+a[class*="bg-teal-"]:hover,
+a[class*="bg-whatsapp"]:hover,
+[role="button"][class*="bg-emerald"]:hover,
+[role="button"][class*="bg-green-"]:hover,
+[role="button"][class*="bg-teal-"]:hover,
+[role="button"][class*="bg-whatsapp"]:hover {
+  border-color: #176da8 !important;
+  background-color: #176da8 !important;
+  background-image: linear-gradient(135deg, #2688c8, #145c91) !important;
+  color: #ffffff !important;
+  filter: none !important;
+}
+
+html[data-theme] .lead-app-shell,
+html[data-theme="dark"] .lead-app-shell {
+  color: #18344b !important;
+  background: #f5faff !important;
+}
+html[data-theme] .lead-app-shell aside {
+  border-color: #dceaf5 !important;
+  color: #18344b !important;
+  background: #ffffff !important;
+  box-shadow: 0 14px 36px -28px rgba(26, 86, 128, .30) !important;
+}
+html[data-theme] .lead-app-shell aside nav button[aria-current="page"] {
+  color: #176da8 !important;
+  border-color: #b9d9ee !important;
+  background: #e8f4fc !important;
+}
+html[data-theme] .lead-app-shell .lead-card,
+html[data-theme] .lead-app-shell .pipeline-tools,
+html[data-theme] .lead-app-shell .glass-panel,
+html[data-theme] .lead-app-shell .app-card,
+html[data-theme] .lead-app-shell .dashboard-card,
+html[data-theme] .admin-app .glass-panel,
+html[data-theme] .plan-app .glass-panel,
+html[data-theme] .shop-app .glass-panel {
+  color: #18344b !important;
+  border-color: #dceaf5 !important;
+  background: #ffffff !important;
+}
+html[data-theme] .site-studio {
+  color: #18344b !important;
+  background: #f5faff !important;
+}
+html[data-theme] .mobile-menu,
+html[data-theme] .mobile-menu-panel {
+  color: #18344b !important;
+  border-color: #d6e8f5 !important;
+  background: #ffffff !important;
+}
+html[data-theme] .saved-lead-photo {
+  border-color: #d0e4f2 !important;
+  background: #e9f5fc !important;
+}
+
+@media (max-width: 640px) {
+  .saved-lead-photo {
+    max-width: 64px;
+    max-height: 64px;
+  }
+  .login-panel {
+    width: 100%;
+  }
+}
+
+[class*="bg-emerald"]:hover,
+[class*="bg-green-"]:hover,
+[class*="bg-teal-"]:hover,
+[class*="bg-whatsapp"]:hover {
+  color: #ffffff !important;
+  border-color: #176da8 !important;
+  background-color: #176da8 !important;
+  background-image: linear-gradient(135deg, #2688c8, #145c91) !important;
+  filter: none !important;
+}
+[class*="text-emerald"]:hover,
+[class*="text-green-"]:hover,
+[class*="text-teal-"]:hover {
+  color: #145c91 !important;
+}
+
+/* Normalize saved dark-mode utility classes so every dashboard stays light. */
+html[data-theme] [class*="dark:bg-"] {
+  background-color: #f0f7fd !important;
+  background-image: none !important;
+}
+html[data-theme] [class*="dark:text-white"],
+html[data-theme] [class*="dark:text-slate-"],
+html[data-theme] [class*="dark:text-gray-"],
+html[data-theme] [class*="dark:text-zinc-"],
+html[data-theme] [class*="dark:text-neutral-"] {
+  color: #284b66 !important;
+}
+html[data-theme] [class*="dark:border-"],
+html[data-theme] [class*="dark:ring-"] {
+  border-color: #d6e7f3 !important;
+  --tw-ring-color: #d6e7f3 !important;
+}
+html[data-theme] [class*="shadow-emerald"],
+html[data-theme] [class*="shadow-green"] {
+  --tw-shadow-color: rgba(38, 136, 200, .20) !important;
+  box-shadow: 0 10px 28px -20px rgba(25, 104, 159, .28) !important;
+}

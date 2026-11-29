@@ -62,6 +62,13 @@ const EXTRAS = [
      key_id bigint not null unique references access_keys(id) on delete cascade,
      created_at timestamptz not null default now()
    )`,
+  `create table if not exists auth_entitlements (
+     user_id text primary key,
+     email text not null,
+     key_id bigint not null unique references access_keys(id) on delete cascade,
+     created_at timestamptz not null default now()
+   )`,
+  "create index if not exists auth_entitlements_email_idx on auth_entitlements (lower(trim(email)))",
   `create table if not exists ai_usage (
      key_id bigint not null references access_keys(id) on delete cascade,
      day date not null,

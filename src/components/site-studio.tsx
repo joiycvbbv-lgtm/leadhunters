@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { getLeadPhoto } from "@/lib/leads.functions";
 import {
   Check,
   CheckCircle2,
@@ -205,6 +206,7 @@ export function SiteStudio({
   onWon,
 }: Props) {
   const [site, setSite] = useState<SiteData>(() => initialSite(lead));
+  const [leadPhoto, setLeadPhoto] = useState<{ url: string; attribution: { label: string; url: string | null } | null } | null>(() => lead.photoUrl ? { url: lead.photoUrl, attribution: lead.photoAttribution ?? null } : null);
   const [sitePurpose, setSitePurpose] = useState<"cardapio" | "landing" | "catalogo" | "agendamento" | "existente" | null>(null);
   const [hoursText, setHoursText] = useState("");
   const [itemsText, setItemsText] = useState("");
@@ -258,12 +260,40 @@ export function SiteStudio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (lead.photoUrl) {
+      setLeadPhoto({ url: lead.photoUrl, attribution: lead.photoAttribution ?? null });
+      return;
+    }
+    if (loading || site.photos.length || !lead.placeId) return;
+    let cancelled = false;
+    getLeadPhoto({ data: { key: accessKey, deviceId, placeId: lead.placeId } })
+      .then((result) => {
+        if (!cancelled && result.ok && result.photoUrl) {
+          setLeadPhoto({ url: result.photoUrl, attribution: result.photoAttribution });
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [lead.photoUrl, lead.photoAttribution, lead.placeId, lead.mapsUrl, loading, site.photos.length, accessKey, deviceId]);
+
   const data: SiteData = useMemo(
     () => ({ ...site, hours: lines(hoursText).slice(0, 7), items: parseItems(itemsText), highlights: lines(hlText).slice(0, 6) }),
     [site, hoursText, itemsText, hlText],
   );
   const deferred = useDeferredValue(data);
-  const previewHtml = useMemo(() => finalizeHosted(buildSite(deferred), mode, indexable), [deferred, mode, indexable]);
+  const previewHtml = useMemo(
+    () => finalizeHosted(
+      buildSite(deferred, {
+        photoUrl: deferred.photos.length ? null : leadPhoto?.url,
+        photoAttribution: leadPhoto?.attribution,
+        mapsUrl: lead.mapsUrl,
+      }),
+      mode,
+      indexable,
+    ),
+    [deferred, mode, indexable, leadPhoto, lead.mapsUrl],
+  );
   const link = slug ? `${window.location.origin}/s/${slug}` : "";
   const photosSize = site.photos.reduce((sum, p) => sum + p.length, 0) + site.logo.length;
   const tooHeavy = photosSize > 3_000_000;
@@ -441,6 +471,10 @@ export function SiteStudio({
       setError("Preencha o nome da empresa.");
       return;
     }
+    if (tooHeavy) {
+      setError("As imagens excedem 3 MB. Remova alguma foto para salvar o site.");
+      return;
+    }
     setBusy("publicar");
     setError("");
     try {
@@ -557,6 +591,117 @@ export function SiteStudio({
                 <button type="button" onClick={() => void writeWithAi(true)} disabled={loading || Boolean(aiBusy) || !sitePrompt.trim()} className={btnPrimary}>
                   {aiBusy === "copy" ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
                   {aiBusy === "copy" ? "Criando seu site..." : "Gerar site com IA"}
+                </button>
+              </div>
+            </section>
+
+            <section className={card + " space-y-4 p-4"}>
+              <div>
+                <h3 className="font-semibold">Conteúdo do site</h3>
+                <p className="mt-1 text-xs text-muted">Edite o texto gerado; a prévia acompanha as alterações.</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm font-semibold">Nome do estabelecimento
+                  <input value={site.name} onChange={(event) => patch({ name: event.target.value.slice(0, 90) })} maxLength={90} className={field + " mt-1"} />
+                </label>
+                <label className="block text-sm font-semibold">Categoria
+                  <input value={site.category} onChange={(event) => patch({ category: event.target.value.slice(0, 80) })} maxLength={80} className={field + " mt-1"} />
+                </label>
+                <label className="block text-sm font-semibold sm:col-span-2">Chamada principal
+                  <input value={site.tagline} onChange={(event) => patch({ tagline: event.target.value.slice(0, 120) })} maxLength={120} className={field + " mt-1"} placeholder="Uma frase curta sobre o negócio" />
+                </label>
+                <label className="block text-sm font-semibold">WhatsApp
+                  <input value={site.phone} onChange={(event) => patch({ phone: event.target.value.slice(0, 30) })} maxLength={30} inputMode="tel" className={field + " mt-1"} />
+                </label>
+                <label className="block text-sm font-semibold">Instagram ou site
+                  <input value={site.instagram} onChange={(event) => patch({ instagram: event.target.value.slice(0, 300) })} maxLength={300} inputMode="url" className={field + " mt-1"} placeholder="https://..." />
+                </label>
+                <label className="block text-sm font-semibold sm:col-span-2">Endereço
+                  <input value={site.address} onChange={(event) => patch({ address: event.target.value.slice(0, 200) })} maxLength={200} className={field + " mt-1"} />
+                </label>
+                <label className="block text-sm font-semibold sm:col-span-2">Sobre
+                  <textarea value={site.about} onChange={(event) => patch({ about: event.target.value.slice(0, 1200) })} maxLength={1200} rows={4} className={field + " mt-1"} placeholder="Descreva o negócio com informações confirmadas." />
+                </label>
+                <label className="block text-sm font-semibold">Destaques (um por linha)
+                  <textarea value={hlText} onChange={(event) => setHlText(event.target.value.slice(0, 900))} rows={4} className={field + " mt-1"} placeholder="Atendimento personalizado\nEntrega na região" />
+                </label>
+                <label className="block text-sm font-semibold">Horários (um por linha)
+                  <textarea value={hoursText} onChange={(event) => setHoursText(event.target.value.slice(0, 560))} rows={4} className={field + " mt-1"} placeholder="Segunda a sexta | 09h às 18h" />
+                </label>
+                <label className="block text-sm font-semibold sm:col-span-2">{PRESETS[site.kind].itemsTitle} (Nome | descrição | preço)
+                  <textarea value={itemsText} onChange={(event) => setItemsText(event.target.value.slice(0, 4000))} rows={5} className={field + " mt-1 font-mono text-xs"} placeholder="Serviço principal | Descrição | A combinar" />
+                  <span className="mt-1 block text-xs font-normal text-muted">Uma opção por linha. Confira cada valor antes de publicar.</span>
+                </label>
+                <label className="block text-sm font-semibold">Estilo visual
+                  <select value={site.design} onChange={(event) => patch({ design: event.target.value as DesignId })} className={field + " mt-1"}>
+                    {DESIGNS.map((design) => <option key={design.id} value={design.id}>{design.label} — {design.desc}</option>)}
+                  </select>
+                </label>
+                <label className="block text-sm font-semibold">Cor de destaque
+                  <span className="mt-1 flex min-h-12 items-center gap-3 rounded-xl border border-border bg-surface px-3">
+                    <input type="color" value={site.color} onChange={(event) => patch({ color: event.target.value })} aria-label="Escolher cor de destaque" className="size-8 cursor-pointer border-0 bg-transparent p-0" />
+                    <span className="font-mono text-xs text-muted">{site.color.toUpperCase()}</span>
+                  </span>
+                </label>
+              </div>
+            </section>
+
+            <section className={card + " space-y-4 p-4"}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold">Fotos e identidade</h3>
+                  <p className="mt-1 text-xs leading-5 text-muted">Envie imagens autorizadas pelo estabelecimento. As fotos do Google aparecem apenas na prévia e não são copiadas para o site publicado.</p>
+                </div>
+                <span className="text-xs font-semibold text-muted">{site.photos.length}/8 fotos · {Math.max(0, Math.round(photosSize / 1024))} KB</span>
+              </div>
+              {leadPhoto && !site.photos.length && (
+                <div className="flex items-center gap-3 rounded-xl border border-sky-100 bg-sky-50 p-3">
+                  <img src={leadPhoto.url} alt={"Prévia da foto de " + lead.name} loading="lazy" className="size-16 shrink-0 rounded-lg object-cover" />
+                  <p className="text-xs leading-5 text-sky-900">Esta foto do Google é temporária. Envie uma foto autorizada para mantê-la no site publicado.</p>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <label className={btnGhost + " cursor-pointer"}>
+                  <ImagePlus className="size-4" /> Adicionar fotos
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(event) => { void addPhotos(event.target.files); event.target.value = ""; }} />
+                </label>
+                <label className={btnGhost + " cursor-pointer"}>
+                  <Upload className="size-4" /> Enviar logo
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { void addLogo(event.target.files); event.target.value = ""; }} />
+                </label>
+              </div>
+              {site.logo && <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3"><img src={site.logo} alt="Logo do estabelecimento" className="size-12 rounded-lg object-contain" /><span className="min-w-0 flex-1 truncate text-sm text-muted">Logo do site</span><button type="button" onClick={() => patch({ logo: "" })} className={btnGhost}>Remover logo</button></div>}
+              {site.photos.length > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {site.photos.map((photo, index) => (
+                  <figure key={photo.slice(0, 48) + index} className="relative overflow-hidden rounded-xl border border-border bg-surface">
+                    <img src={photo} alt={"Foto " + (index + 1) + " do estabelecimento"} className="aspect-[4/3] w-full object-cover" />
+                    <figcaption className="flex items-center justify-between gap-1 p-1.5">
+                      <span className="text-xs font-semibold">Foto {index + 1}</span>
+                      <div className="flex gap-1">
+                        <button type="button" disabled={index === 0} aria-label="Mover foto para a esquerda" onClick={() => movePhoto(index, index - 1)} className="rounded-lg border border-border px-2 py-1 text-xs disabled:opacity-40">←</button>
+                        <button type="button" disabled={index === site.photos.length - 1} aria-label="Mover foto para a direita" onClick={() => movePhoto(index, index + 1)} className="rounded-lg border border-border px-2 py-1 text-xs disabled:opacity-40">→</button>
+                        <button type="button" aria-label={"Remover foto " + (index + 1)} onClick={() => patch({ photos: site.photos.filter((_, itemIndex) => itemIndex !== index) })} className="rounded-lg border border-border px-2 py-1 text-xs text-danger">×</button>
+                      </div>
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>}
+              {tooHeavy && <p role="status" className="text-sm font-semibold text-danger">As imagens passaram de 3 MB. Remova ou reduza uma foto para salvar.</p>}
+            </section>
+
+            <section className={card + " space-y-3 p-4"}>
+              <div>
+                <h3 className="font-semibold">Publicação</h3>
+                <p className="mt-1 text-sm text-muted">Revise a versão ao vivo antes de publicar. A versão final pode ser atualizada depois.</p>
+              </div>
+              {link && <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 break-all text-sm font-semibold text-primary hover:underline"><Globe className="size-4 shrink-0" /> Abrir prévia <ExternalLink className="size-3.5 shrink-0" /></a>}
+              <label className="flex items-start gap-2 text-sm text-muted"><input type="checkbox" checked={indexable} onChange={(event) => setIndexable(event.target.checked)} className="mt-0.5 size-4 accent-[var(--color-primary)]" /> Permitir que mecanismos de busca encontrem o site final</label>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => void publish("previa", false)} disabled={busy === "publicar" || tooHeavy} className={btnGhost}>
+                  {busy === "publicar" ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />} Salvar prévia
+                </button>
+                <button type="button" onClick={() => void publish("final", indexable)} disabled={busy === "publicar" || tooHeavy} className={btnPrimary}>
+                  {busy === "publicar" ? <Loader2 className="size-4 animate-spin" /> : <Globe className="size-4" />} Publicar site final
                 </button>
               </div>
             </section>
