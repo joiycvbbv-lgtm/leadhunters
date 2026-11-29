@@ -80,7 +80,6 @@ import {
   loadPrefs,
   loadPipeline,
   loadRecent,
-  loadTheme,
   loadCustomMessages,
   loadSearchActivity,
   loadProfilePhoto,
@@ -1485,7 +1484,8 @@ export function LeadApp() {
     setDailyGoal(loadDailyGoal() || 20);
     setRecent(loadRecent());
     setAnnDismissed(loadAnnDismissed());
-    const savedTheme = loadTheme();
+    const savedTheme: Theme = "light";
+    saveTheme(savedTheme);
     setTheme(savedTheme);
     const device = getDeviceId();
     setDeviceId(device);
@@ -2405,7 +2405,8 @@ export function LeadApp() {
         });
         setCustomMessages(rows); saveCustomMessages(rows);
       }
-      if (backup.theme === "light" || backup.theme === "dark") { setTheme(backup.theme); saveTheme(backup.theme); }
+      setTheme("light");
+      saveTheme("light");
       if (typeof backup.userName === "string") { const value = backup.userName.trim().slice(0, 100); setUserName(value); setProfileNameDraft(value); saveUserName(value); }
       if (backup.preferences && typeof backup.preferences === "object") {
         const prefs = backup.preferences;
