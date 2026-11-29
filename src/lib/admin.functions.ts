@@ -100,6 +100,23 @@ async function guard(token: string) {
 export const adminLogin = createServerFn({ method: "POST" })
   .validator((data: { password: string }) => ({ password: String(data?.password || "") }))
   .handler(async ({ data }): Promise<{ ok: true; token: string } | AdminFail> => {
+    const { getClientIp, allowAttempt } = await import("./rate-limit.server");
+    const ip = getClientIp();
+    if (ip) {
+      const { dbConfigured, getDb } = await import("./db-app.server");
+      if (dbConfigured()) {
+        try {
+          const sql = await getDb();
+          if (!await allowAttempt(sql, "admin:ip:" + ip, 8)) {
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            return { ok: false, code: "MUITAS_TENTATIVAS" };
+          }
+        } catch (error) {
+          console.error("[adminLogin rate limit]", error instanceof Error ? error.name : "unknown");
+          return { ok: false, code: "ERRO_SERVIDOR" };
+        }
+      }
+    }
     const { checkAdminPassword, issueAdminToken } = await import("./keys.server");
     const result = checkAdminPassword(data.password);
     if (result === "sem-senha") return { ok: false, code: "SEM_SENHA" };
