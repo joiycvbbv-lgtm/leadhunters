@@ -1,10 +1,9 @@
-import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
-import { isIP } from "node:net";
-import { getRequestHeader } from "@tanstack/react-start/server";
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { dbConfigured, getDb } from "./db-app.server";
 import { checkAccess, generateKey, hashKey, issueSessionToken } from "./keys.server";
 import type { Sql } from "./db";
+import { allowAttempt, getClientIp } from "./rate-limit.server";
 
 const derive = promisify(scrypt);
 
@@ -18,31 +17,6 @@ async function verifyPassword(password: string, stored: string | undefined) {
   const actual = Buffer.from((await hashPassword(password, salt)).split(":")[1], "hex");
   const expected = Buffer.from(hash, "hex");
   return Boolean(stored) && actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
-async function allowAttempt(sql: Sql, scope: string, limit: number) {
-  const key = createHash("sha256").update(scope).digest("hex");
-  const rows = await sql.query<{ attempts: number }>(
-    `insert into email_auth_attempts (scope, attempts, reset_at)
-     values ($1, 1, now() + interval '15 minutes')
-     on conflict (scope) do update set
-       attempts = case when email_auth_attempts.reset_at <= now() then 1 else email_auth_attempts.attempts + 1 end,
-       reset_at = case when email_auth_attempts.reset_at <= now() then excluded.reset_at else email_auth_attempts.reset_at end
-     returning attempts`,
-    [key],
-  );
-  return rows[0].attempts <= limit;
-}
-
-function requestIp() {
-  // Vercel overwrites these headers with the connecting client's address.
-  const forwarded =
-    getRequestHeader("x-vercel-forwarded-for") ??
-    getRequestHeader("x-real-ip") ??
-    getRequestHeader("x-forwarded-for") ??
-    "";
-  const ip = forwarded.split(",")[0]?.trim() ?? "";
-  return isIP(ip) ? ip : null;
 }
 
 export async function authenticate(data: {
@@ -60,7 +34,7 @@ export async function authenticate(data: {
       (mode === "signup" && (name.length < 2 || name.length > 100))) return invalid("DADOS_INVALIDOS");
 
   const sql = await getDb();
-  const ip = requestIp();
+  const ip = getClientIp();
   if (!await allowAttempt(sql, mode + ":email:" + email, 8) ||
       !await allowAttempt(sql, mode + ":device:" + deviceId, mode === "signup" ? 3 : 20) ||
       (ip !== null && !await allowAttempt(sql, mode + ":ip:" + ip, mode === "signup" ? 12 : 60))) {
