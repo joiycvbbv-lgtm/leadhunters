@@ -43,6 +43,11 @@ export const requestTrial = createServerFn({ method: "POST" })
       if (!dbConfigured()) return { ok: false, error: "O servidor ainda não tem banco de dados." };
       const { createKeys } = await import("./keys.server");
       const sql = await getDb();
+      const { allowAttempt, getClientIp } = await import("./rate-limit.server");
+      const ip = getClientIp();
+      if (ip && !await allowAttempt(sql, "trial:ip:" + ip, 5)) {
+        return { ok: false, error: "Muitas tentativas de teste. Tente novamente em 15 minutos." };
+      }
 
       const day = await sql.query<{ n: number }>(
         "select count(*) as n from trials where created_at > now() - interval '24 hours'",
