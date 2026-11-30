@@ -180,7 +180,7 @@ export async function checkAccess(rawKey: string, deviceId: string, bind: boolea
   } else {
     if (!bind) return { ok: false, code: "NAO_VINCULADO" };
     const count = await sql.query<{ n: number }>("select count(*) as n from key_devices where key_id = $1", [row.id]);
-    if ((count[0]?.n ?? 0) >= row.max_devices) return { ok: false, code: "APARELHOS" };
+    if (row.max_devices > 0 && (count[0]?.n ?? 0) >= row.max_devices) return { ok: false, code: "APARELHOS" };
     await sql.query("insert into key_devices (key_id, device_id) values ($1, $2) on conflict do nothing", [
       row.id,
       device,
@@ -211,7 +211,7 @@ export async function checkAccess(rawKey: string, deviceId: string, bind: boolea
       planId: row.plan_id || (row.kind === "free" ? "free" : "pro"),
       buyer: row.buyer,
       expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
-      dailyLimit: row.daily_limit,
+      dailyLimit: row.plan_id === "free" ? 0 : row.daily_limit,
       usedToday: await usedToday(row.id),
     },
   };
@@ -223,7 +223,7 @@ export async function consumeSearch(keyId: number, limit: number) {
   const rows = await sql.query<{ count: number }>(
     `insert into search_usage (key_id, day, count) values ($1, ${TODAY}, 1)
      on conflict (key_id, day) do update set count = search_usage.count + 1
-       where search_usage.count < $2
+       where $2 <= 0 or search_usage.count < $2
      returning count`,
     [keyId, limit],
   );
