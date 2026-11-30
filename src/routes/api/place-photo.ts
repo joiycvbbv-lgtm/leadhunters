@@ -59,7 +59,7 @@ export const Route = createFileRoute("/api/place-photo")({
           });
           if (!photoResponse.ok) {
             console.warn("[place-photo] Google photo request failed", photoResponse.status);
-            return imageResponse(502);
+            return imageResponse(photoResponse.status === 429 ? 429 : 502);
           }
 
           const mediaType = (photoResponse.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
@@ -97,13 +97,16 @@ export const Route = createFileRoute("/api/place-photo")({
           });
           const finalImageUrl = new URL(upstream.url);
           const contentType = (upstream.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+          if (!upstream.ok) {
+            console.warn("[place-photo] Google image download failed", upstream.status);
+            return imageResponse(upstream.status === 429 ? 429 : 502);
+          }
           if (
-            !upstream.ok ||
             !isGooglePhotoUrl(finalImageUrl) ||
             !contentType.startsWith("image/") ||
             !upstream.body
           ) {
-            console.warn("[place-photo] Google image download failed", upstream.status);
+            console.warn("[place-photo] Google image response was not a valid image", upstream.status);
             return imageResponse(502);
           }
 
