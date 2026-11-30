@@ -48,7 +48,7 @@ export async function authenticate(data: {
       const created = await sql.query<{ key_id: number }>(
         `with new_key as (
            insert into access_keys (key_hash, kind, status, buyer, note, daily_limit, max_devices, plan_id)
-           values ($1, 'free', 'ativa', $2, 'Plano grátis via e-mail', 3, 3, 'free')
+           values ($1, 'free', 'ativa', $2, 'Acesso ilimitado via e-mail', 0, 0, 'free')
            returning id
          )
          insert into email_accounts (email, password_hash, key_id)
@@ -68,6 +68,11 @@ export async function authenticate(data: {
     if (!await verifyPassword(password, account?.password_hash)) return invalid("CREDENCIAIS_INVALIDAS");
     keyId = account.key_id;
   }
+
+  await sql.query(
+    "update access_keys set plan_id = 'free', daily_limit = 0, max_devices = 0, valid_days = null, valid_minutes = null, activated_at = null, expires_at = null where id = $1 and status = 'ativa'",
+    [keyId],
+  );
 
   const token = issueSessionToken(keyId);
   const access = await checkAccess(token, deviceId, true);
