@@ -3141,10 +3141,6 @@ html[data-theme] .saved-lead-photo {
 }
 
 @media (max-width: 640px) {
-  .saved-lead-photo {
-    max-width: 64px;
-    max-height: 64px;
-  }
   .login-panel {
     width: 100%;
   }
