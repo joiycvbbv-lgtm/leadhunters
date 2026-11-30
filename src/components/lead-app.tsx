@@ -825,24 +825,49 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
   const frameRef = useRef<HTMLDivElement>(null);
   const requestedRef = useRef(false);
   const retryRef = useRef(0);
+  const requestVersionRef = useRef(0);
   const [photoUrl, setPhotoUrl] = useState<string | null>(lead.photoUrl ?? null);
   const [attribution, setAttribution] = useState(lead.photoAttribution ?? null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const placeId = lead.placeId || (lead.observedAt && /^[A-Za-z0-9_-]{1,255}$/.test(lead.id) ? lead.id : "");
 
+  useEffect(() => {
+    requestVersionRef.current += 1;
+    requestedRef.current = false;
+    retryRef.current = 0;
+    setPhotoUrl(lead.photoUrl ?? null);
+    setAttribution(lead.photoAttribution ?? null);
+    setPhotoError(null);
+    setLoading(false);
+  }, [lead.id, lead.observedAt, lead.photoUrl, lead.photoAttribution, accessKey, deviceId]);
+
   const refresh = useCallback(async () => {
-    if (!placeId || !accessKey || !deviceId) return;
+    if (!placeId || !accessKey || !deviceId) {
+      setPhotoError("PHOTO_ACCESS_MISSING");
+      return;
+    }
+    const requestVersion = ++requestVersionRef.current;
     setLoading(true);
+    setPhotoError(null);
     try {
       const result = await getLeadPhoto({ data: { key: accessKey, deviceId, placeId } });
+      if (requestVersion !== requestVersionRef.current) return;
       if (result.ok) {
         setPhotoUrl(result.photoUrl);
         setAttribution(result.photoAttribution);
+        setPhotoError(result.reason ?? (result.photoUrl ? null : "PLACE_HAS_NO_PHOTO"));
+      } else {
+        setPhotoUrl(null);
+        setPhotoError(result.error);
       }
     } catch {
-      /* A foto é complementar; o lead continua visível mesmo se a API não responder. */
+      if (requestVersion === requestVersionRef.current) {
+        setPhotoUrl(null);
+        setPhotoError("PHOTO_LOOKUP_FAILED");
+      }
     } finally {
-      setLoading(false);
+      if (requestVersion === requestVersionRef.current) setLoading(false);
     }
   }, [placeId, accessKey, deviceId]);
 
@@ -869,6 +894,20 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
     return () => observer.disconnect();
   }, [photoUrl, placeId, accessKey, deviceId, refresh]);
 
+  const photoStatus = photoError === "PLACE_HAS_NO_PHOTO"
+    ? "Sem foto no Google"
+    : photoError === "PHOTO_KEY_MISSING"
+      ? "API de fotos sem configuração"
+      : photoError?.startsWith("GOOGLE_PLACE_DETAILS_")
+        ? `Google recusou os dados (${photoError.slice(-3)})`
+        : photoError?.startsWith("GOOGLE_PHOTO_MEDIA_")
+          ? `Google recusou a foto (${photoError.slice(-3)})`
+          : photoError?.startsWith("KEY_") || photoError === "PHOTO_ACCESS_MISSING"
+            ? "Acesso necessário"
+            : photoError
+              ? "Falha ao carregar foto"
+              : "Foto indisponível";
+
   return (
     <div ref={frameRef} className={`saved-lead-photo relative shrink-0 overflow-hidden rounded-xl border border-border bg-primary-soft ${className}`}>
       {photoUrl ? (
@@ -880,10 +919,14 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
             referrerPolicy="no-referrer"
             className="size-full object-cover"
             onError={() => {
+              if (!photoUrl) return;
+              setPhotoUrl(null);
+              setPhotoError("PHOTO_IMAGE_LOAD_FAILED");
               if (retryRef.current === 0 && placeId) {
                 retryRef.current = 1;
                 requestedRef.current = false;
-                setPhotoUrl(null);
+              } else {
+                requestedRef.current = true;
               }
             }}
           />
@@ -900,9 +943,18 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
       ) : loading ? (
         <Loader2 className="absolute inset-0 m-auto size-5 animate-spin text-primary" aria-label="Carregando foto" />
       ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-sky-50 via-white to-sky-100">
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-sky-50 via-white to-sky-100"
+          role="img"
+          aria-label={photoStatus}
+          title={photoError || undefined}
+        >
           <Building2 className="size-7 text-sky-500/70" aria-hidden="true" />
-          {showEmptyLabel && <span className="px-2 text-center text-[10px] font-semibold text-sky-800">Foto indisponível</span>}
+          {showEmptyLabel && (
+            <span className="max-w-full px-2 text-center text-[10px] font-semibold text-sky-800">
+              {photoStatus}
+            </span>
+          )}
         </div>
       )}
     </div>
