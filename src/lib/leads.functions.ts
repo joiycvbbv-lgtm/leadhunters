@@ -115,8 +115,7 @@ const FIELD_MASK = [
   "places.googleMapsUri",
   "places.businessStatus",
   "places.currentOpeningHours",
-  "places.photos.name",
-  "places.photos.authorAttributions",
+  "places.photos"
   "nextPageToken",
 ].join(",");
 
@@ -342,10 +341,13 @@ export const getLeadPhoto = createServerFn({ method: "POST" })
     try {
       const detailsUrl = new URL("https://places.googleapis.com/v1/places/" + encodeURIComponent(data.placeId));
       const detailsResponse = await fetch(detailsUrl, {
-        headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": "photos.name,photos.authorAttributions" },
+        headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": "photos" },
         signal: AbortSignal.timeout(8000),
       });
-      if (!detailsResponse.ok) return { ok: true, photoUrl: null, photoAttribution: null };
+      if (!detailsResponse.ok) {
+        console.warn("[lead-photo] Google Place Details failed", detailsResponse.status);
+        return { ok: true, photoUrl: null, photoAttribution: null };
+      }
       const details = (await detailsResponse.json().catch(() => null)) as {
         photos?: Array<{
           name?: string;
@@ -357,18 +359,49 @@ export const getLeadPhoto = createServerFn({ method: "POST" })
       if (!/^places\/[^/]+\/photos\/[^/]+$/.test(name)) {
         return { ok: true, photoUrl: null, photoAttribution: null };
       }
-      const expires = Date.now() + 15 * 60 * 1000;
-      const { signPlacePhoto } = await import("./place-photo-signature.server");
-      const signature = signPlacePhoto(name, expires, apiKey);
+
+      const resourcePath = name.split("/").map((segment) => encodeURIComponent(segment)).join("/");
+      const mediaUrl = new URL(`https://places.googleapis.com/v1/${resourcePath}/media`);
+      mediaUrl.searchParams.set("maxWidthPx", "720");
+      mediaUrl.searchParams.set("skipHttpRedirect", "true");
+      mediaUrl.searchParams.set("key", apiKey);
+      const mediaResponse = await fetch(mediaUrl, {
+        headers: { Accept: "application/json", "X-Goog-Api-Key": apiKey },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!mediaResponse.ok) {
+        console.warn("[lead-photo] Google Place Photos failed", mediaResponse.status);
+        return { ok: true, photoUrl: null, photoAttribution: null };
+      }
+
+      const media = (await mediaResponse.json().catch(() => null)) as { photoUri?: unknown } | null;
+      const photoUri = typeof media?.photoUri === "string" ? media.photoUri : "";
+      let imageUrl: URL;
+      try {
+        imageUrl = new URL(photoUri);
+      } catch {
+        return { ok: true, photoUrl: null, photoAttribution: null };
+      }
+      const host = imageUrl.hostname.toLowerCase();
+      if (
+        imageUrl.protocol !== "https:" ||
+        !(host === "googleusercontent.com" || host.endsWith(".googleusercontent.com"))
+      ) {
+        console.warn("[lead-photo] Google returned an unexpected photo URL");
+        return { ok: true, photoUrl: null, photoAttribution: null };
+      }
+
       const attribution = photo?.authorAttributions?.[0];
       return {
-        ok: true,
-        photoUrl: "/api/place-photo?name=" + encodeURIComponent(name) + "&expires=" + expires + "&signature=" + signature,
+        // O Google entrega uma URL temporária da imagem. Ela não é salva no lead.
+        photoUrl: imageUrl.href,
         photoAttribution: attribution?.displayName
           ? { label: attribution.displayName.slice(0, 120), url: attribution.uri || null }
           : null,
+        ok: true,
       };
     } catch {
+      console.warn("[lead-photo] Photo lookup request failed");
       return { ok: true, photoUrl: null, photoAttribution: null };
     }
   });
