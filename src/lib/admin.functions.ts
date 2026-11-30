@@ -69,23 +69,11 @@ export type AdminExpiring = {
 
 export type AdminOverview = {
   ok: true;
-  keys: AdminKey[];
-  orders: AdminOrder[];
-  daily: AdminDay[];
-  expiring: AdminExpiring[];
-  activity: AdminActivity[];
+  daily: Array<{ day: string; searches: number }>;
   trials: AdminTrial[];
   sites: AdminSite[];
-  coupons: AdminCoupon[];
   announcement: string;
-  stats: {
-    totalKeys: number;
-    activeKeys: number;
-    inUse: number;
-    searchesToday: number;
-    paidOrders: number;
-    revenueCents: number;
-  };
+  stats: { searchesToday: number };
 };
 
 export type AdminFail = { ok: false; code: string };
@@ -263,16 +251,6 @@ export const adminOverview = createServerFn({ method: "POST" })
 
     return {
       ok: true,
-      coupons: couponRows.map((c) => ({
-        code: c.code,
-        percent: c.percent,
-        amountCents: c.amount_cents,
-        maxUses: c.max_uses,
-        uses: Number(c.uses),
-        active: c.active,
-        expiresAt: c.expires_at,
-        note: c.note,
-      })),
       sites: sitesRows.map((s) => ({
         slug: s.slug,
         name: s.name,
@@ -284,58 +262,8 @@ export const adminOverview = createServerFn({ method: "POST" })
       })),
       trials: trials.map((t) => ({ id: t.id, name: t.name, whatsapp: t.whatsapp, createdAt: t.created_at })),
       announcement: announcement[0]?.value ?? "",
-      daily: days.map((d) => ({
-        day: d.day,
-        searches: Number(d.searches),
-        sales: Number(d.sales),
-        revenueCents: Number(d.cents),
-      })),
-      activity: activity.map((a) => ({ day: a.day, buyer: a.buyer || "Sem nome", hint: a.hint, searches: Number(a.searches) })),
-      expiring: expiring.map((k) => ({
-        id: k.id,
-        hint: k.key_plain ? k.key_plain : `LH-…${k.key_hash.slice(0, 6).toUpperCase()}`,
-        buyer: k.buyer,
-        expiresAt: k.expires_at,
-        whatsapp: k.buyer_whatsapp,
-      })),
-      keys: keys.map((k) => ({
-        id: k.id,
-        key: k.key_plain,
-        hint: k.key_plain ? k.key_plain : `LH-…${k.key_hash.slice(0, 6).toUpperCase()}`,
-        kind: k.kind,
-        status: k.status,
-        buyer: k.buyer,
-        note: k.note,
-        dailyLimit: k.daily_limit,
-        maxDevices: k.max_devices,
-        devices: Number(k.devices),
-        google: k.google,
-        usedToday: Number(k.used_today),
-        activatedAt: k.activated_at,
-        expiresAt: k.expires_at,
-        createdAt: k.created_at,
-      })),
-      orders: orders.map((o) => ({
-        id: o.id,
-        plan: o.plan,
-        amountCents: o.amount_cents,
-        buyerName: o.buyer_name,
-        buyerEmail: o.buyer_email,
-        buyerWhatsapp: o.buyer_whatsapp,
-        status: o.status,
-        provider: o.provider || "mercadopago",
-        keyHint: o.key_plain,
-        createdAt: o.created_at,
-        paidAt: o.paid_at,
-      })),
-      stats: {
-        totalKeys: keys.length,
-        activeKeys: keys.filter((k) => k.status === "ativa").length,
-        inUse: keys.filter((k) => Number(k.devices) > 0).length,
-        searchesToday: Number(searches[0]?.n ?? 0),
-        paidOrders: Number(revenue[0]?.paid ?? 0),
-        revenueCents: Number(revenue[0]?.cents ?? 0),
-      },
+      daily: days.map((d) => ({ day: d.day, searches: Number(d.searches) })),
+      stats: { searchesToday: Number(searches[0]?.n ?? 0) },
     };
   });
 
