@@ -3453,10 +3453,13 @@ export function LeadApp() {
               )}
               <div className={`space-y-3 p-4 ${card}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-xl font-semibold">
-                    {shownResults.length} {shownResults.length === 1 ? "lead" : "leads"}
-                    <span className="ml-2 text-sm font-medium text-muted">{openCount} abertas agora</span>
-                  </h2>
+                  <div>
+                    <h2 className="font-display text-xl font-semibold">
+                      {shownResults.length} {shownResults.length === 1 ? "lead" : "leads"}
+                      <span className="ml-2 text-sm font-medium text-muted">{openCount} abertas agora</span>
+                    </h2>
+                    <p className="mt-1 text-xs text-muted">As fotos são fornecidas pelo Google Maps quando disponíveis para o estabelecimento.</p>
+                  </div>
                   <button type="button" onClick={keepAll} className="text-sm font-semibold text-primary hover:underline">
                     Guardar {shownResults.length === results.length ? "todos" : "filtrados"} no pipeline
                   </button>
@@ -3497,7 +3500,7 @@ export function LeadApp() {
                   Nenhum lead com esse filtro. Tire o filtro de “Abertas agora” ou limpe o texto.
                 </p>
               )}
-              <div className="grid gap-3">
+              <div className="grid gap-4 xl:grid-cols-2" aria-label="Resultados de leads">
                 {shownResults.map((lead) => (
                   <LeadCard
                     key={lead.id}
