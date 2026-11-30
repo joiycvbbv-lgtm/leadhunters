@@ -164,6 +164,20 @@ export async function checkAccess(rawKey: string, deviceId: string, bind: boolea
   const row = rows[0];
   if (!row) return { ok: false, code: "KEY_INVALIDA" };
   if (row.status !== "ativa") return { ok: false, code: "KEY_REVOGADA" };
+  // Sessões da conta mantêm o acesso sem cotas antigas de plano, inclusive em logins já ativos.
+  if (sessionKeyId && (row.plan_id !== "free" || row.daily_limit !== 0 || row.max_devices !== 0 || row.expires_at)) {
+    await sql.query(
+      "update access_keys set plan_id = 'free', daily_limit = 0, max_devices = 0, valid_days = null, valid_minutes = null, activated_at = null, expires_at = null where id = $1 and status = 'ativa'",
+      [row.id],
+    );
+    row.plan_id = "free";
+    row.daily_limit = 0;
+    row.max_devices = 0;
+    row.valid_days = null;
+    row.valid_minutes = null;
+    row.activated_at = null;
+    row.expires_at = null;
+  }
   if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) {
     return { ok: false, code: "KEY_EXPIRADA" };
   }
