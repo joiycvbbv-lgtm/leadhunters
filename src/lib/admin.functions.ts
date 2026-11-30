@@ -122,95 +122,18 @@ export const adminOverview = createServerFn({ method: "POST" })
     const { getDb: getSql } = await import("./db-app.server");
     const sql = await getSql();
 
-    const keys = await sql.query<{
-      id: number;
-      key_plain: string | null;
-      key_hash: string;
-      kind: string;
-      status: string;
-      buyer: string;
-      note: string;
-      daily_limit: number;
-      max_devices: number;
-      devices: number;
-      google: string | null;
-      used_today: number;
-      activated_at: string | null;
-      expires_at: string | null;
-      created_at: string;
-    }>(
-      `select k.id, k.key_plain, k.key_hash, k.kind, k.status, k.buyer, k.note, k.daily_limit, k.max_devices,
-              (select count(*) from key_devices d where d.key_id = k.id) as devices,
-              (select g.email from google_links g where g.key_id = k.id) as google,
-              coalesce((select u.count from search_usage u where u.key_id = k.id and u.day = (now() at time zone 'America/Sao_Paulo')::date), 0) as used_today,
-              to_char(k.activated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as activated_at, to_char(k.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as expires_at, to_char(k.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as created_at
-         from access_keys k order by k.id desc limit 1000`,
-    );
-
-    const orders = await sql.query<{
-      id: string;
-      plan: string;
-      amount_cents: number;
-      buyer_name: string;
-      buyer_email: string;
-      buyer_whatsapp: string;
-      status: string;
-      provider: string;
-      key_plain: string | null;
-      created_at: string;
-      paid_at: string | null;
-    }>(
-      `select o.id, o.plan, o.amount_cents, o.buyer_name, o.buyer_email, o.buyer_whatsapp, o.status, o.provider,
-              k.key_plain, to_char(o.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as created_at, to_char(o.paid_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as paid_at
-         from orders o left join access_keys k on k.id = o.key_id
-        order by o.created_at desc limit 100`,
-    );
-
-    const revenue = await sql.query<{ paid: number; cents: number }>(
-      "select count(*) as paid, coalesce(sum(amount_cents), 0) as cents from orders where status = 'pago'",
-    );
     const searches = await sql.query<{ n: number }>(
       "select coalesce(sum(count), 0) as n from search_usage where day = (now() at time zone 'America/Sao_Paulo')::date",
     );
 
-    const days = await sql.query<{ day: string; searches: number; sales: number; cents: number }>(
+    const days = await sql.query<{ day: string; searches: number }>(
       `select to_char(d::date, 'YYYY-MM-DD') as day,
-              coalesce((select sum(u.count) from search_usage u where u.day = d::date), 0) as searches,
-              coalesce((select count(*) from orders o where o.status = 'pago'
-                         and (o.paid_at at time zone 'America/Sao_Paulo')::date = d::date), 0) as sales,
-              coalesce((select sum(o.amount_cents) from orders o where o.status = 'pago'
-                         and (o.paid_at at time zone 'America/Sao_Paulo')::date = d::date), 0) as cents
+              coalesce((select sum(u.count) from search_usage u where u.day = d::date), 0) as searches
          from generate_series(
                 ((now() at time zone 'America/Sao_Paulo')::date - 13)::timestamp,
                 (now() at time zone 'America/Sao_Paulo')::timestamp,
                 interval '1 day') as d
         order by d`,
-    );
-
-    const expiring = await sql.query<{
-      id: number;
-      key_plain: string | null;
-      key_hash: string;
-      buyer: string;
-      expires_at: string;
-      buyer_whatsapp: string | null;
-    }>(
-      `select k.id, k.key_plain, k.key_hash, k.buyer,
-              to_char(k.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as expires_at,
-              (select o.buyer_whatsapp from orders o where o.key_id = k.id limit 1) as buyer_whatsapp
-         from access_keys k
-        where k.status = 'ativa' and k.expires_at is not null
-          and k.expires_at > now() and k.expires_at < now() + interval '7 days'
-        order by k.expires_at limit 100`,
-    );
-
-    const activity = await sql.query<{ day: string; buyer: string; hint: string; searches: number }>(
-      `select to_char(u.day, 'YYYY-MM-DD') as day, k.buyer,
-              coalesce(k.key_plain, 'LH-…' || upper(left(k.key_hash, 6))) as hint,
-              u.count as searches
-         from search_usage u join access_keys k on k.id = u.key_id
-        where u.day >= (now() at time zone 'America/Sao_Paulo')::date - 29
-        order by u.day desc, u.count desc limit 300`,
     );
 
     const trials = await sql.query<{ id: number; name: string; whatsapp: string; created_at: string }>(
@@ -230,20 +153,6 @@ export const adminOverview = createServerFn({ method: "POST" })
       `select s.slug, s.name, s.kind, s.status, s.views,
               to_char(s.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as created_at, k.buyer
          from sites s left join access_keys k on k.id = s.key_id order by s.id desc limit 100`,
-    );
-    const couponRows = await sql.query<{
-      code: string;
-      percent: number | null;
-      amount_cents: number | null;
-      max_uses: number | null;
-      uses: number;
-      active: boolean;
-      expires_at: string | null;
-      note: string;
-    }>(
-      `select code, percent, amount_cents, max_uses, uses, active, note,
-              to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as expires_at
-         from coupons order by created_at desc limit 100`,
     );
     const announcement = await sql.query<{ value: string }>(
       "select value from app_settings where key = 'announcement'",
