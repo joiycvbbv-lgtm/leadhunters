@@ -983,7 +983,7 @@ const LeadCard = memo(function LeadCard({
         <div className="grid grid-cols-[1fr_auto_auto] gap-2">
           {lead.phone ? (
             <>
-              <a href={waLink(lead.phone, lead.name, message, city)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
+              <a href={waLink(lead.phone, lead.name, message, city)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
                 <MessageCircle className="size-4" /> WhatsApp
               </a>
               <a href={`tel:+55${lead.phone}`} aria-label={`Ligar para ${lead.name}`} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-sky-200 bg-white px-3 text-sky-800 transition-colors hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
