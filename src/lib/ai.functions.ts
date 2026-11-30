@@ -96,7 +96,9 @@ DIREÇÃO CRIATIVA E QUALIDADE VISUAL
 - Evite fórmulas de IA: “Bem-vindo ao”, “soluções completas”, três cartões idênticos, ícones decorativos repetidos, excesso de títulos centralizados, gradientes aleatórios, slogans vazios e adjetivos sem prova.
 - Crie uma frase de destaque curta e concreta; se não houver base factual para isso, deixe vazia.
 - O texto deve ter ritmo editorial: títulos curtos, descrições naturais, sem repetir o nome da empresa em toda seção.
-- Selecione o layout mais adequado entre editorial, urbano, limpo ou vitrine e uma cor hexadecimal de seis dígitos com contraste acessível.
+- Escolha editorial, urbano, limpo ou vitrine conforme o negócio e o formato; faça essa escolha mudar de verdade a personalidade visual do site.
+- Escolha uma cor hexadecimal de seis dígitos com contraste acessível e adequada ao segmento. Evite usar azul genérico como padrão: gastronomia pode usar tons quentes, saúde pode usar azul-petróleo ou verde, beleza pode usar tons ameixa ou terrosos, barbearia pode usar carvão e cobre, e varejo pode usar um acento vivo com fundo discreto. Adapte se as observações da marca indicarem outra identidade.
+- Escreva uma tagline curta que funcione visualmente em destaque; prefira conteúdo real a preencher todos os campos.
 - Os destaques devem ser úteis para conversão, não frases genéricas. Itens e preços somente quando informados.
 - Não invente informação da empresa nem gere código HTML; o painel constrói a prévia responsiva com segurança.\n- Adapte a frase de destaque, texto e chamadas ao formato escolhido (cardapio, landing, catalogo ou agendamento).\n- Para cardápio, priorize leitura de itens e pedido. Para catálogo, organize a vitrine. Para agendamento, priorize horários e contato. Para landing, mantenha uma ação principal clara.\n- Não force itens quando o vendedor não forneceu dados suficientes; não crie seções vazias nem títulos repetidos.
 
