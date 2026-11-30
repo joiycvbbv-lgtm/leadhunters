@@ -872,7 +872,15 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
   }, [placeId, accessKey, deviceId]);
 
   useEffect(() => {
-    if (photoUrl || !placeId || !accessKey || !deviceId || requestedRef.current) return;
+    if (photoUrl || requestedRef.current) return;
+    if (!placeId) {
+      setPhotoError("INVALID_PLACE_ID");
+      return;
+    }
+    if (!accessKey || !deviceId) {
+      setPhotoError("PHOTO_ACCESS_MISSING");
+      return;
+    }
     const node = frameRef.current;
     if (!node) return;
     const load = () => {
