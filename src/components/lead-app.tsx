@@ -809,38 +809,89 @@ function SkeletonCards() {
   );
 }
 
+const MAX_CONCURRENT_PLACE_PHOTO_REQUESTS = 2;
+const placePhotoWaiters: Array<() => void> = [];
+let activePlacePhotoRequests = 0;
+let placePhotoCooldownUntil = 0;
+const PLACE_PHOTO_COOLDOWN_MS = 30_000;
+
+function acquirePlacePhotoSlot(): Promise<() => void> {
+  return new Promise((resolve) => {
+    const start = () => {
+      activePlacePhotoRequests += 1;
+      let released = false;
+      resolve(() => {
+        if (released) return;
+        released = true;
+        activePlacePhotoRequests = Math.max(0, activePlacePhotoRequests - 1);
+        placePhotoWaiters.shift()?.();
+      });
+    };
+    if (activePlacePhotoRequests < MAX_CONCURRENT_PLACE_PHOTO_REQUESTS) start();
+    else placePhotoWaiters.push(start);
+  });
+}
+
 const SavedLeadPhoto = memo(function SavedLeadPhoto({
   lead,
   accessKey,
   deviceId,
   className = "size-16",
   showEmptyLabel = false,
+  lookupWhenMissing = false,
 }: {
   lead: Pick<SavedLead, "id" | "name" | "placeId" | "observedAt" | "mapsUrl" | "photoUrl" | "photoAttribution">;
   accessKey: string;
   deviceId: string;
   className?: string;
   showEmptyLabel?: boolean;
+  lookupWhenMissing?: boolean;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const requestedRef = useRef(false);
-  const retryRef = useRef(0);
   const requestVersionRef = useRef(0);
+  const imageObjectUrlRef = useRef<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(lead.photoUrl ?? null);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [attribution, setAttribution] = useState(lead.photoAttribution ?? null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [imageLoading, setImageLoading] = useState(false);
+  const [nearViewport, setNearViewport] = useState(false);
   const placeId = lead.placeId || (lead.observedAt && /^[A-Za-z0-9_-]{1,255}$/.test(lead.id) ? lead.id : "");
 
   useEffect(() => {
     requestVersionRef.current += 1;
     requestedRef.current = false;
-    retryRef.current = 0;
     setPhotoUrl(lead.photoUrl ?? null);
+    setImageUrl(null);
     setAttribution(lead.photoAttribution ?? null);
     setPhotoError(null);
     setLoading(false);
+    setImageLoading(false);
+    setNearViewport(false);
+    if (imageObjectUrlRef.current) {
+      URL.revokeObjectURL(imageObjectUrlRef.current);
+      imageObjectUrlRef.current = null;
+    }
   }, [lead.id, lead.observedAt, lead.photoUrl, lead.photoAttribution, accessKey, deviceId]);
+
+  useEffect(() => {
+    const node = frameRef.current;
+    if (!node) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNearViewport(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [lead.id, lead.observedAt, accessKey, deviceId]);
 
   const refresh = useCallback(async () => {
     if (!placeId || !accessKey || !deviceId) {
@@ -848,15 +899,26 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
       return;
     }
     const requestVersion = ++requestVersionRef.current;
+    let releaseSlot: (() => void) | null = null;
     setLoading(true);
     setPhotoError(null);
     try {
+      releaseSlot = await acquirePlacePhotoSlot();
+      if (requestVersion !== requestVersionRef.current) return;
+      if (Date.now() < placePhotoCooldownUntil) {
+        setPhotoError("GOOGLE_PHOTO_RATE_LIMITED");
+        return;
+      }
       const result = await getLeadPhoto({ data: { key: accessKey, deviceId, placeId } });
       if (requestVersion !== requestVersionRef.current) return;
       if (result.ok) {
         setPhotoUrl(result.photoUrl);
         setAttribution(result.photoAttribution);
         setPhotoError(result.reason ?? (result.photoUrl ? null : "PLACE_HAS_NO_PHOTO"));
+        if (result.reason === "GOOGLE_PLACE_DETAILS_429") {
+          placePhotoCooldownUntil = Date.now() + PLACE_PHOTO_COOLDOWN_MS;
+          setPhotoError("GOOGLE_PHOTO_RATE_LIMITED");
+        }
       } else {
         setPhotoUrl(null);
         setPhotoError(result.error);
@@ -867,12 +929,17 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
         setPhotoError("PHOTO_LOOKUP_FAILED");
       }
     } finally {
+      releaseSlot?.();
       if (requestVersion === requestVersionRef.current) setLoading(false);
     }
   }, [placeId, accessKey, deviceId]);
 
   useEffect(() => {
-    if (photoUrl || requestedRef.current) return;
+    if (photoUrl || requestedRef.current || !nearViewport) return;
+    if (!lookupWhenMissing) {
+      setPhotoError("PLACE_HAS_NO_PHOTO");
+      return;
+    }
     if (!placeId) {
       setPhotoError("INVALID_PLACE_ID");
       return;
@@ -881,61 +948,104 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
       setPhotoError("PHOTO_ACCESS_MISSING");
       return;
     }
-    const node = frameRef.current;
-    if (!node) return;
-    const load = () => {
-      if (requestedRef.current) return;
-      requestedRef.current = true;
-      void refresh();
-    };
-    if (typeof IntersectionObserver === "undefined") {
-      load();
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        observer.disconnect();
-        load();
-      }
-    }, { rootMargin: "180px" });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [photoUrl, placeId, accessKey, deviceId, refresh]);
+    requestedRef.current = true;
+    void refresh();
+  }, [photoUrl, placeId, accessKey, deviceId, nearViewport, lookupWhenMissing, refresh]);
 
-  const photoStatus = photoError === "PLACE_HAS_NO_PHOTO"
-    ? "Sem foto no Google"
-    : photoError === "PHOTO_KEY_MISSING"
-      ? "API de fotos sem configuração"
-      : photoError?.startsWith("GOOGLE_PLACE_DETAILS_")
-        ? `Google recusou os dados (${photoError.slice(-3)})`
-        : photoError?.startsWith("GOOGLE_PHOTO_MEDIA_")
-          ? `Google recusou a foto (${photoError.slice(-3)})`
-          : photoError?.startsWith("KEY_") || photoError === "PHOTO_ACCESS_MISSING"
-            ? "Acesso necessário"
-            : photoError
-              ? "Falha ao carregar foto"
-              : "Foto indisponível";
+  useEffect(() => {
+    if (!photoUrl || !nearViewport) return;
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    let releaseSlot: (() => void) | null = null;
+    setImageUrl(null);
+    setImageLoading(true);
+    setPhotoError(null);
+
+    const loadImage = async () => {
+      try {
+        releaseSlot = await acquirePlacePhotoSlot();
+        if (cancelled) return;
+        if (Date.now() < placePhotoCooldownUntil) {
+          setPhotoError("GOOGLE_PHOTO_RATE_LIMITED");
+          return;
+        }
+        const response = await fetch(photoUrl, {
+          credentials: "same-origin",
+          headers: { Accept: "image/*" },
+        });
+        if (!response.ok) {
+          if (response.status === 429) {
+            placePhotoCooldownUntil = Date.now() + PLACE_PHOTO_COOLDOWN_MS;
+            setPhotoError("GOOGLE_PHOTO_RATE_LIMITED");
+          } else {
+            setPhotoError(`PHOTO_IMAGE_HTTP_${response.status}`);
+          }
+          return;
+        }
+        const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        if (!contentType.startsWith("image/")) {
+          setPhotoError("PHOTO_IMAGE_INVALID");
+          return;
+        }
+        const blob = await response.blob();
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        imageObjectUrlRef.current = objectUrl;
+        setImageUrl(objectUrl);
+      } catch {
+        if (!cancelled) setPhotoError("PHOTO_IMAGE_LOAD_FAILED");
+      } finally {
+        releaseSlot?.();
+        releaseSlot = null;
+        if (!cancelled) setImageLoading(false);
+      }
+    };
+
+    void loadImage();
+    return () => {
+      cancelled = true;
+      releaseSlot?.();
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        if (imageObjectUrlRef.current === objectUrl) imageObjectUrlRef.current = null;
+      }
+    };
+  }, [photoUrl, nearViewport]);
+
+  const photoStatus = photoError === "GOOGLE_PHOTO_RATE_LIMITED" ||
+    photoError === "GOOGLE_PLACE_DETAILS_429" || photoError === "PHOTO_IMAGE_HTTP_429"
+    ? "Google limitou fotos (429)"
+    : photoError === "PLACE_HAS_NO_PHOTO"
+      ? "Sem foto no Google"
+      : photoError === "PHOTO_KEY_MISSING"
+        ? "API de fotos sem configuração"
+        : photoError?.startsWith("GOOGLE_PLACE_DETAILS_")
+          ? `Google recusou os dados (${photoError.slice(-3)})`
+          : photoError?.startsWith("PHOTO_IMAGE_HTTP_")
+            ? `Google recusou a foto (${photoError.slice(-3)})`
+            : photoError?.startsWith("KEY_") || photoError === "PHOTO_ACCESS_MISSING"
+              ? "Acesso necessário"
+              : photoError
+                ? "Falha ao carregar foto"
+                : photoUrl && !nearViewport
+                  ? "Foto carregará ao aparecer"
+                  : "Foto indisponível";
 
   return (
     <div ref={frameRef} className={`saved-lead-photo relative shrink-0 overflow-hidden rounded-xl border border-border bg-primary-soft ${className}`}>
-      {photoUrl ? (
+      {imageUrl ? (
         <>
           <img
-            src={photoUrl}
+            src={imageUrl}
             alt={`Estabelecimento ${lead.name}`}
-            loading="lazy"
-            referrerPolicy="no-referrer"
             className="size-full object-cover"
             onError={() => {
-              if (!photoUrl) return;
-              setPhotoUrl(null);
-              setPhotoError("PHOTO_IMAGE_LOAD_FAILED");
-              if (retryRef.current === 0 && placeId) {
-                retryRef.current = 1;
-                requestedRef.current = false;
-              } else {
-                requestedRef.current = true;
+              if (imageObjectUrlRef.current) {
+                URL.revokeObjectURL(imageObjectUrlRef.current);
+                imageObjectUrlRef.current = null;
               }
+              setImageUrl(null);
+              setPhotoError("PHOTO_IMAGE_INVALID");
             }}
           />
           <a
@@ -948,7 +1058,7 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
             {attribution?.label || "Google Maps"}
           </a>
         </>
-      ) : loading ? (
+      ) : loading || imageLoading ? (
         <Loader2 className="absolute inset-0 m-auto size-5 animate-spin text-primary" aria-label="Carregando foto" />
       ) : (
         <div
@@ -1117,7 +1227,7 @@ const PipelineRow = memo(function PipelineRow({
     <article className={`lead-card fade-up p-4 ${card}`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <SavedLeadPhoto lead={lead} accessKey={accessKey} deviceId={deviceId} className="size-14 sm:size-16" />
+          <SavedLeadPhoto lead={lead} accessKey={accessKey} deviceId={deviceId} className="size-14 sm:size-16" lookupWhenMissing />
           <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-2 font-semibold">
             {onSelect && (
@@ -1300,7 +1410,7 @@ const KanbanBoard = memo(function KanbanBoard({
                     className="cursor-grab rounded-xl border border-border bg-surface p-3 text-sm shadow-sm active:cursor-grabbing"
                   >
                     <div className="flex items-center gap-2">
-                      <SavedLeadPhoto lead={lead} accessKey={accessKey} deviceId={deviceId} className="size-12" />
+                      <SavedLeadPhoto lead={lead} accessKey={accessKey} deviceId={deviceId} className="size-12" lookupWhenMissing />
                       <div className="min-w-0">
                         <p className="truncate font-semibold">{lead.name}</p>
                         <p className="text-xs text-muted">{formatPhone(lead.phone)}</p>
