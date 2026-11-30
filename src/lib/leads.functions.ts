@@ -115,7 +115,8 @@ const FIELD_MASK = [
   "places.googleMapsUri",
   "places.businessStatus",
   "places.currentOpeningHours",
-  "places.photos",
+  "places.photos.name",
+  "places.photos.authorAttributions",
   "nextPageToken",
 ].join(",");
 
@@ -341,7 +342,7 @@ export const getLeadPhoto = createServerFn({ method: "POST" })
     try {
       const detailsUrl = new URL("https://places.googleapis.com/v1/places/" + encodeURIComponent(data.placeId));
       const detailsResponse = await fetch(detailsUrl, {
-        headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": "photos" },
+        headers: { "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": "photos.name,photos.authorAttributions" },
         signal: AbortSignal.timeout(8000),
       });
       if (!detailsResponse.ok) return { ok: true, photoUrl: null, photoAttribution: null };
