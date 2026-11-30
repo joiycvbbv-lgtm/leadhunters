@@ -279,7 +279,7 @@ const CITIES = Array.from(new Set([
   "Castanhal, PA",
 ]));
 
-const QUANTITIES = [5, 10, 15, 20, 30, 40, 50, 60];
+const QUANTITIES = [10, 15, 20, 30, 40, 50, 60];
 
 type Tab = "inicio" | "buscar" | "hoje" | "pipeline" | "vendas" | "mensagens" | "atividades" | "relatorios" | "oportunidades" | "integracoes" | "configuracoes";
 
@@ -646,7 +646,7 @@ function accessMessage(code: string) {
     case "KEY_REVOGADA":
       return "Este acesso foi desativado. Fale com o suporte.";
     case "KEY_EXPIRADA":
-      return "Seu plano venceu. Acesse Planos para ver as opções.";
+      return "Seu acesso expirou. Entre novamente com sua conta para continuar.";
     case "APARELHOS":
       return "Esta conta atingiu o limite de dispositivos.";
     case "NAO_VINCULADO":
@@ -1349,8 +1349,8 @@ export function LeadApp() {
   const [city, setCity] = useState(CITIES[0]);
   const [countryCode, setCountryCode] = useState("BR");
   const [niche, setNiche] = useState("restaurante");
-  const [quantity, setQuantity] = useState(10);
-  const [minRating, setMinRating] = useState(4);
+  const [quantity, setQuantity] = useState(30);
+  const [minRating, setMinRating] = useState(0);
   const [neighborhood, setNeighborhood] = useState("");
   const [minReviews, setMinReviews] = useState(0);
   const [mobileOnly, setMobileOnly] = useState(false);
@@ -1470,8 +1470,8 @@ export function LeadApp() {
     if (prefs) {
       setCity(prefs.city || CITIES[0]);
       setNiche(prefs.niche ?? "restaurante");
-      setQuantity(prefs.quantity || 10);
-      setMinRating(prefs.minRating ?? 4);
+      setQuantity(Math.max(10, Math.min(60, prefs.quantity || 30)));
+      setMinRating(prefs.minRating ?? 0);
       setNeighborhood(prefs.neighborhood ?? "");
       setMinReviews(prefs.minReviews ?? 0);
       setMobileOnly(Boolean(prefs.mobileOnly));
@@ -2409,7 +2409,7 @@ export function LeadApp() {
         const restored = {
           city: typeof prefs.city === "string" ? prefs.city.slice(0, 120) : CITIES[0],
           niche: typeof prefs.niche === "string" ? prefs.niche.slice(0, 80) : "restaurante",
-          quantity: Math.max(1, Math.min(60, Math.floor(Number(prefs.quantity) || 10))),
+          quantity: Math.max(10, Math.min(60, Math.floor(Number(prefs.quantity) || 30))),
           minRating: Math.max(0, Math.min(5, Number(prefs.minRating) || 0)),
           neighborhood: typeof prefs.neighborhood === "string" ? prefs.neighborhood.slice(0, 120) : "",
           minReviews: Math.max(0, Math.min(100000, Math.floor(Number(prefs.minReviews) || 0))),
@@ -2809,11 +2809,10 @@ export function LeadApp() {
               {authBusy ? "Conectando ao Google…" : "Entrar com Google"}
             </button>
             <div className="login-plan mt-5 rounded-2xl border border-primary/20 bg-primary-soft/50 p-4">
-              <p className="flex items-center gap-2 text-sm font-bold text-fg"><ShieldCheck className="size-4 text-primary" /> Plano grátis incluído</p>
-              <p className="mt-2 text-sm leading-6 text-muted">3 buscas por dia · até 5 leads por busca · 2 gerações de IA por dia · 1 prévia de site.</p>
-              <a href="/comprar" className="mt-3 inline-flex text-sm font-semibold text-primary hover:underline">Ver todos os planos</a>
+              <p className="flex items-center gap-2 text-sm font-bold text-fg"><ShieldCheck className="size-4 text-primary" /> Acesso completo nesta fase</p>
+              <p className="mt-2 text-sm leading-6 text-muted">Sem cobrança nem cotas diárias. A quantidade de resultados depende dos filtros e dos dados disponíveis no Google Places.</p>
             </div>
-            <p className="mt-5 text-center text-xs text-muted">Sem cobrança nesta fase. Planos pagos aparecem como “Em breve”.</p>
+            <p className="mt-5 text-center text-xs text-muted">Crie sua conta com e-mail e senha ou entre com Google.</p>
           </section>
         </div>
       </main>
