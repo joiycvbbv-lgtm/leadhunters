@@ -3377,3 +3377,8 @@ html[data-theme] .shop-app [class*="text-primary"],
 html[data-theme] .site-studio [class*="text-primary"] {
   color: #176da8 !important;
 }
+
+/* Keep Google photo credit readable over the dark image overlay. */
+html[data-theme] .lead-app-shell .saved-lead-photo [class*="text-white"] {
+  color: #ffffff !important;
+}
