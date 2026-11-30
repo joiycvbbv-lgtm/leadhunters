@@ -3,16 +3,16 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-  --color-bg: #0b0912;
-  --color-surface: #15111f;
-  --color-surface-2: #1d172b;
-  --color-fg: #f5f1ff;
-  --color-muted: #a99dbb;
-  --color-primary: #475569;
-  --color-primary-deep: #334155;
-  --color-primary-soft: #e2e8f0;
+  --color-bg: #f5faff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f5faff;
+  --color-fg: #18344b;
+  --color-muted: #668196;
+  --color-primary: #2688c8;
+  --color-primary-deep: #176da8;
+  --color-primary-soft: #e8f4fc;
   --color-primary-fg: #ffffff;
-  --color-accent: #64748b;
+  --color-accent: #176da8;
   --color-danger: #f08aa5;
   --color-border: #dbe1e8;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
@@ -3187,4 +3187,136 @@ html[data-theme] [class*="shadow-emerald"],
 html[data-theme] [class*="shadow-green"] {
   --tw-shadow-color: rgba(38, 136, 200, .20) !important;
   box-shadow: 0 10px 28px -20px rgba(25, 104, 159, .28) !important;
+}
+
+
+/* LeadHunter: tema claro e consistente em todas as áreas. */
+:root {
+  color-scheme: light;
+  --lh-bg: #f5faff; --lh-panel: #fff; --lh-panel-strong: #fff;
+  --lh-border: #dceaf5; --lh-slate: #2688c8; --lh-slate-soft: #e8f4fc;
+  --lh-text: #18344b; --lh-muted: #668196;
+}
+html, html[data-theme], html[data-theme="dark"] {
+  color-scheme: light !important;
+  --color-bg: #f5faff; --color-surface: #fff; --color-surface-2: #f5faff;
+  --color-fg: #18344b; --color-muted: #668196; --color-primary: #2688c8;
+  --color-primary-deep: #176da8; --color-primary-soft: #e8f4fc;
+  --color-primary-fg: #fff; --color-accent: #176da8; --color-danger: #c8425d;
+  --color-border: #dceaf5; --lh-bg: #f5faff; --lh-panel: #fff;
+  --lh-panel-strong: #fff; --lh-border: #dceaf5; --lh-text: #18344b; --lh-muted: #668196;
+}
+html, body, html[data-theme] body, html[data-theme="dark"] body {
+  color: #18344b !important; background: #f5faff !important; background-image: none !important;
+}
+html[data-theme] *, html[data-theme="dark"] * { scrollbar-color: #c2dced #f5faff; }
+html[data-theme] button:focus-visible, html[data-theme] a:focus-visible,
+html[data-theme] input:focus-visible, html[data-theme] select:focus-visible,
+html[data-theme] textarea:focus-visible { outline-color: #2688c8 !important; }
+html[data-theme] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme] select, html[data-theme] textarea {
+  color: #18344b !important; border-color: #d5e5f0 !important;
+  background: #fff !important; box-shadow: 0 1px 2px rgba(28,72,103,.04) !important;
+}
+html[data-theme] input::placeholder, html[data-theme] textarea::placeholder { color: #8298a9 !important; }
+
+/* Botões de ação não voltam ao verde no hover. */
+html[data-theme] button[class*="bg-emerald"], html[data-theme] button[class*="bg-green-"],
+html[data-theme] button[class*="bg-teal-"], html[data-theme] button[class*="bg-whatsapp"],
+html[data-theme] a[class*="bg-emerald"], html[data-theme] a[class*="bg-green-"],
+html[data-theme] a[class*="bg-teal-"], html[data-theme] a[class*="bg-whatsapp"],
+html[data-theme] [role="button"][class*="bg-emerald"],
+html[data-theme] [role="button"][class*="bg-green-"],
+html[data-theme] [role="button"][class*="bg-teal-"],
+html[data-theme] [role="button"][class*="bg-whatsapp"] {
+  color: #fff !important; border-color: #2688c8 !important;
+  background-color: #2688c8 !important; background-image: linear-gradient(135deg,#37a0df,#176da8) !important;
+}
+html[data-theme] button[class*="bg-emerald"]:hover:not(:disabled),
+html[data-theme] button[class*="bg-green-"]:hover:not(:disabled),
+html[data-theme] button[class*="bg-teal-"]:hover:not(:disabled),
+html[data-theme] button[class*="bg-whatsapp"]:hover:not(:disabled),
+html[data-theme] a[class*="bg-emerald"]:hover, html[data-theme] a[class*="bg-green-"]:hover,
+html[data-theme] a[class*="bg-teal-"]:hover, html[data-theme] a[class*="bg-whatsapp"]:hover,
+html[data-theme] [role="button"][class*="bg-emerald"]:hover,
+html[data-theme] [role="button"][class*="bg-green-"]:hover,
+html[data-theme] [role="button"][class*="bg-teal-"]:hover,
+html[data-theme] [role="button"][class*="bg-whatsapp"]:hover,
+html[data-theme] button[class*="from-primary"]:hover:not(:disabled),
+html[data-theme] a[class*="from-primary"]:hover,
+html[data-theme] button[class*="bg-primary"]:hover:not(:disabled),
+html[data-theme] a[class*="bg-primary"]:hover {
+  color: #fff !important; border-color: #125b8f !important;
+  background-color: #176da8 !important; background-image: linear-gradient(135deg,#2688c8,#125b8f) !important;
+  filter: none !important;
+}
+
+html[data-theme] .lead-app-shell, html[data-theme="dark"] .lead-app-shell,
+html[data-theme] .admin-app, html[data-theme] .plan-app,
+html[data-theme] .shop-app, html[data-theme] .site-studio {
+  color: #18344b !important; background: #f5faff !important;
+}
+html[data-theme] .lead-app-shell aside, html[data-theme] .mobile-menu,
+html[data-theme] .mobile-menu-panel, html[data-theme] .admin-app aside {
+  color: #254963 !important; border-color: #dceaf5 !important; background: #fff !important;
+  box-shadow: 0 16px 40px -30px rgba(25,91,137,.3) !important;
+}
+html[data-theme] .lead-app-shell header, html[data-theme] .admin-app header,
+html[data-theme] .plan-app header, html[data-theme] .shop-app header {
+  color: #18344b !important; border-color: #dceaf5 !important; background: rgba(255,255,255,.96) !important;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+html[data-theme] .lead-app-shell .app-card, html[data-theme] .lead-app-shell .glass-panel,
+html[data-theme] .lead-app-shell .dashboard-card, html[data-theme] .lead-app-shell .lead-card,
+html[data-theme] .lead-app-shell .pipeline-tools, html[data-theme] .admin-app .glass-panel,
+html[data-theme] .plan-app .glass-panel, html[data-theme] .shop-app .glass-panel,
+html[data-theme] .site-studio .glass-panel {
+  color: #254963 !important; border-color: #dceaf5 !important; background: #fff !important;
+  box-shadow: 0 16px 42px -32px rgba(25,91,137,.26), 0 1px 2px rgba(25,91,137,.04) !important;
+}
+html[data-theme] .lead-app-shell aside nav button[aria-current="page"],
+html[data-theme] .admin-app nav button[aria-current="page"] {
+  color: #176da8 !important; border-color: #b9d9ee !important; background: #e8f4fc !important;
+}
+html[data-theme] .lead-app-shell aside nav button:not([aria-current="page"]):hover,
+html[data-theme] .admin-app nav button:not([aria-current="page"]):hover {
+  color: #176da8 !important; border-color: #dceaf5 !important; background: #f5faff !important;
+}
+html[data-theme] .login-shell, html[data-theme] .login-story, html[data-theme] .login-panel {
+  color: #18344b !important; border-color: #dceaf5 !important; background: #fff !important;
+}
+html[data-theme] .login-panel h1, html[data-theme] .login-panel label,
+html[data-theme] .login-panel strong { color: #18344b !important; }
+html[data-theme] .login-panel button[type="submit"] {
+  color: #fff !important; border-color: #176da8 !important;
+  background: linear-gradient(135deg,#37a0df,#176da8) !important;
+  box-shadow: 0 12px 26px -16px rgba(23,109,168,.62) !important;
+}
+html[data-theme] .login-panel button[type="submit"]:hover:not(:disabled) {
+  background: linear-gradient(135deg,#2688c8,#125b8f) !important;
+}
+html[data-theme] [class*="dark:bg-"], html[data-theme="dark"] [class*="dark:bg-"] {
+  color: #254963 !important; background-color: #f5faff !important; background-image: none !important;
+}
+html[data-theme] [class*="dark:text-white"], html[data-theme] [class*="dark:text-slate-"],
+html[data-theme] [class*="dark:text-gray-"], html[data-theme] [class*="dark:text-zinc-"],
+html[data-theme] [class*="dark:text-neutral-"] { color: #254963 !important; }
+html[data-theme] [class*="dark:border-"], html[data-theme] [class*="dark:ring-"] {
+  border-color: #d6e7f3 !important; --tw-ring-color: #b9d9ee !important;
+}
+html[data-theme] .marketing-home { color: #18344b !important; background: #f5faff !important; }
+html[data-theme] .marketing-home a:focus-visible,
+html[data-theme] .marketing-home summary:focus-visible { outline: 3px solid #4da7dc; outline-offset: 3px; }
+@media (max-width: 768px) {
+  html[data-theme] .lead-app-shell { overflow-x: clip !important; }
+  html[data-theme] .lead-app-shell main, html[data-theme] .admin-app main,
+  html[data-theme] .plan-app main { width: 100% !important; max-width: 100vw !important; padding-inline: 1rem; }
+  html[data-theme] .lead-app-shell button, html[data-theme] .admin-app button,
+  html[data-theme] .plan-app button, html[data-theme] .shop-app button { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] *, html[data-theme] *::before, html[data-theme] *::after {
+    scroll-behavior: auto !important; animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+  }
 }
