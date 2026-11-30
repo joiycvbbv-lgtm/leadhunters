@@ -54,17 +54,16 @@ async function guardAi(auth: Auth) {
   const { getDb } = await import("./db-app.server");
   const access = await checkAccess(auth.key, auth.deviceId, false);
   if (!access.ok) return { ok: false, error: access.code as string } as const;
-  const configuredLimit = Math.max(1, Number(process.env.AI_DAILY_LIMIT) || 8);
-  // O teste gratuito pode experimentar o criador, mas com apenas uma geração por dia.
-  const limit = access.info.kind === "test" ? Math.min(1, configuredLimit) : access.info.planId === "free" ? 2 : configuredLimit;
+  // A contagem é mantida para estatísticas, sem cota diária de plano.
+  const limit = 0;
   const sql = await getDb();
   const rows = await sql.query<{ count: number }>(
     `insert into ai_usage (key_id, day, count) values ($1, (now() at time zone 'America/Sao_Paulo')::date, 1)
-     on conflict (key_id, day) do update set count = ai_usage.count + 1 where ai_usage.count < $2
+     on conflict (key_id, day) do update set count = ai_usage.count + 1 where $2 <= 0 or ai_usage.count < $2
      returning count`,
     [access.keyId, limit],
   );
-  if (!rows.length) return { ok: false, error: `Você usou as ${limit} gerações de IA de hoje. Elas voltam amanhã.` as string } as const;
+  if (!rows.length) return { ok: false, error: "Não foi possível registrar o uso da IA." as string } as const;
   return { ok: true, keyId: access.keyId, used: rows[0].count, limit } as const;
 }
 
