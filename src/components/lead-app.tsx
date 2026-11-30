@@ -279,7 +279,7 @@ const CITIES = Array.from(new Set([
   "Castanhal, PA",
 ]));
 
-const QUANTITIES = [5, 10, 15, 20, 30, 40, 50, 60];
+const QUANTITIES = [10, 15, 20, 30, 40, 50, 60];
 
 type Tab = "inicio" | "buscar" | "hoje" | "pipeline" | "vendas" | "mensagens" | "atividades" | "relatorios" | "oportunidades" | "integracoes" | "configuracoes";
 
@@ -646,7 +646,7 @@ function accessMessage(code: string) {
     case "KEY_REVOGADA":
       return "Este acesso foi desativado. Fale com o suporte.";
     case "KEY_EXPIRADA":
-      return "Seu plano venceu. Acesse Planos para ver as opções.";
+      return "Seu acesso expirou. Entre novamente com sua conta para continuar.";
     case "APARELHOS":
       return "Esta conta atingiu o limite de dispositivos.";
     case "NAO_VINCULADO":
@@ -814,11 +814,13 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
   accessKey,
   deviceId,
   className = "size-16",
+  showEmptyLabel = false,
 }: {
   lead: Pick<SavedLead, "id" | "name" | "placeId" | "observedAt" | "mapsUrl" | "photoUrl" | "photoAttribution">;
   accessKey: string;
   deviceId: string;
   className?: string;
+  showEmptyLabel?: boolean;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const requestedRef = useRef(false);
@@ -898,7 +900,10 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
       ) : loading ? (
         <Loader2 className="absolute inset-0 m-auto size-5 animate-spin text-primary" aria-label="Carregando foto" />
       ) : (
-        <Building2 className="absolute inset-0 m-auto size-7 text-primary/55" aria-hidden="true" />
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-sky-50 via-white to-sky-100">
+          <Building2 className="size-7 text-sky-500/70" aria-hidden="true" />
+          {showEmptyLabel && <span className="px-2 text-center text-[10px] font-semibold text-sky-800">Foto indisponível</span>}
+        </div>
       )}
     </div>
   );
@@ -909,6 +914,8 @@ const LeadCard = memo(function LeadCard({
   city,
   message,
   saved,
+  accessKey,
+  deviceId,
   onKeep,
   onAudit,
   onPrompt,
@@ -917,136 +924,91 @@ const LeadCard = memo(function LeadCard({
   city: string;
   message: string;
   saved: boolean;
+  accessKey: string;
+  deviceId: string;
   onKeep: (lead: Lead) => void;
   onAudit?: (lead: Lead) => void;
   onPrompt?: (lead: Lead) => void;
 }) {
-  const [photoFailed, setPhotoFailed] = useState(false);
   return (
-    <article className={`lead-card fade-up p-4 ${card}`}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <figure className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-primary-soft sm:size-24">
-            {(lead.photoName || lead.photoUrl) && !photoFailed ? (
-              <img src={lead.photoName ? `/api/place-photo?name=${encodeURIComponent(lead.photoName)}` : lead.photoUrl!} alt={"Estabelecimento " + lead.name} loading="lazy" referrerPolicy="no-referrer" onError={() => setPhotoFailed(true)} className="size-full object-cover" />
-            ) : (
-              <Building2 className="absolute inset-0 m-auto size-8 text-primary/50" />
-            )}
-            {lead.photoUrl && (
-              <figcaption className="absolute inset-x-0 bottom-0 truncate bg-black/65 px-1 py-0.5 text-center text-[9px] text-white">
-                <a href={lead.photoAttribution?.url || lead.mapsUrl || undefined} target="_blank" rel="noreferrer">
-                  {lead.photoAttribution?.label || "Google Maps"}
-                </a>
-              </figcaption>
-            )}
-          </figure>
-          <div className="min-w-0 flex-1">
-          <h3 className="truncate text-lg font-semibold">{lead.name}</h3>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-            <span className="inline-flex items-center gap-1">
-              <Building2 className="size-3.5" /> {lead.category}
+    <article className="lead-card fade-up overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-md">
+      <div className="flex flex-col sm:flex-row">
+        <SavedLeadPhoto
+          lead={lead}
+          accessKey={accessKey}
+          deviceId={deviceId}
+          className="size-36 shrink-0 rounded-none border-0 sm:size-40 sm:rounded-l-2xl sm:rounded-r-none"
+          showEmptyLabel
+        />
+        <div className="min-w-0 flex-1 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-sky-700">{lead.category}</p>
+              <h3 className="mt-1 break-words text-lg font-bold leading-snug text-slate-950 sm:text-xl">{lead.name}</h3>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
+              <Star className="size-3.5 fill-amber-400 text-amber-500" />
+              {lead.rating > 0 ? (
+                <>
+                  <span>{lead.rating.toFixed(1)}</span>
+                  <span className="font-medium text-amber-700">· {lead.reviews.toLocaleString("pt-BR")} avaliações</span>
+                </>
+              ) : <span className="font-medium text-amber-800">Sem avaliações</span>}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <Star className="size-3.5 text-accent" /> {lead.rating || "—"} ({lead.reviews})
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Phone className="size-3.5" /> {formatPhone(lead.phone)}
-            </span>
+          </div>
+          <p className="mt-3 flex items-start gap-2 text-sm leading-5 text-slate-600">
+            <MapPin className="mt-0.5 size-4 shrink-0 text-sky-600" />
+            <span>{lead.address}</span>
           </p>
-          <p className="mt-1 flex items-start gap-1 text-sm text-muted">
-            <MapPin className="mt-0.5 size-3.5 shrink-0" /> {lead.address}
+          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+            {lead.phone ? (
+              <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5 text-sky-600" />{formatPhone(lead.phone)}</span>
+            ) : <span className="text-slate-500">Telefone não informado</span>}
+            {lead.hoursToday && <span className="inline-flex items-center gap-1.5"><Clock className="size-3.5 text-sky-600" />Hoje: {lead.hoursToday}</span>}
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <OpenBadge lead={lead} />
             <PriorityBadge lead={lead} />
             {lead.siteKind === "site" ? (
-              <span className="inline-block rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-slate-700 dark:bg-slate-500/20 dark:text-slate-300">
-                Tem site
-              </span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">Tem site</span>
             ) : lead.siteKind === "social" ? (
-              <span
-                title={lead.website ?? ""}
-                className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-500/20 dark:text-amber-200"
-              >
-                Só rede social
-              </span>
+              <span title={lead.website ?? ""} className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">Só rede social</span>
             ) : (
-              <span
-                title="O Google Places não informa um site oficial; confirme antes de abordar."
-                className="inline-block rounded-full bg-danger/10 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-danger"
-              >
-                Google sem site
-              </span>
+              <span title="O Google Places não informa um site oficial; confirme antes de abordar." className="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">Sem site informado</span>
             )}
             <ObservationBadge observedAt={lead.observedAt} />
-            {lead.hoursToday && (
-              <span className="inline-flex items-center gap-1 text-xs text-muted">
-                <Clock className="size-3.5" /> Hoje: {lead.hoursToday}
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1 text-xs text-muted" title="Sugestão geral para este tipo de negócio">
-              <PhoneCall className="size-3.5" /> Melhor horário: {bestContactTime(lead.category)}
-            </span>
-          </div>
           </div>
         </div>
-        <div className="lead-actions flex shrink-0 gap-2">
-          <a
-            href={waLink(lead.phone, lead.name, message, city)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-whatsapp px-3 py-2 text-sm font-semibold text-primary-fg shadow-sm transition hover:brightness-105"
-          >
-            <MessageCircle className="size-4" /> WhatsApp
-          </a>
-          <a href={`tel:+55${lead.phone}`} aria-label="Ligar" className={`${btnGhost} px-2.5`}>
-            <PhoneCall className="size-4" />
-          </a>
+      </div>
+
+      <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          {onPrompt && <button type="button" onClick={() => onPrompt(lead)} className="font-semibold text-sky-700 transition-colors hover:text-sky-900 hover:underline">Criar site com IA</button>}
+          {lead.siteKind === "site" && onAudit && <button type="button" onClick={() => onAudit(lead)} className="font-semibold text-sky-700 transition-colors hover:text-sky-900 hover:underline">Analisar site</button>}
+          {lead.website && lead.siteKind !== "none" && <a className="font-semibold text-slate-600 hover:text-sky-800" target="_blank" rel="noreferrer" href={lead.website}>Abrir {lead.siteKind === "social" ? "perfil" : "site"}</a>}
+          <a className="font-semibold text-slate-600 hover:text-sky-800" target="_blank" rel="noreferrer" href={`https://www.google.com/search?q=${encodeURIComponent(`${lead.name} ${city} Instagram`)}`}>Instagram</a>
+          {lead.mapsUrl && <a className="font-semibold text-slate-600 hover:text-sky-800" target="_blank" rel="noreferrer" href={lead.mapsUrl}>Google Maps</a>}
+        </div>
+        <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+          {lead.phone ? (
+            <>
+              <a href={waLink(lead.phone, lead.name, message, city)} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
+                <MessageCircle className="size-4" /> WhatsApp
+              </a>
+              <a href={`tel:+55${lead.phone}`} aria-label={`Ligar para ${lead.name}`} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-sky-200 bg-white px-3 text-sky-800 transition-colors hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2">
+                <PhoneCall className="size-4" />
+              </a>
+            </>
+          ) : <span className="inline-flex min-h-10 items-center justify-center rounded-xl bg-slate-100 px-3 text-xs font-medium text-slate-500">Sem telefone</span>}
           <button
             type="button"
             disabled={saved}
             onClick={() => onKeep(lead)}
-            className={`${btnGhost} inline-flex items-center gap-1.5 disabled:opacity-60`}
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 text-sm font-semibold text-sky-800 transition-colors hover:bg-sky-50 disabled:cursor-default disabled:border-slate-200 disabled:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
           >
-            {saved ? (
-              <>
-                <Check className="size-4" /> Guardado
-              </>
-            ) : (
-              "Guardar"
-            )}
+            {saved ? <><Check className="size-4" /> Guardado</> : "Guardar"}
           </button>
         </div>
-      </div>
-      <div className="lead-secondary-actions mt-3 flex flex-wrap gap-4 text-sm">
-        {onPrompt && (
-          <button type="button" onClick={() => onPrompt(lead)} className="font-semibold text-primary hover:underline">
-            Criar com IA
-          </button>
-        )}
-        {lead.siteKind === "site" && onAudit && (
-          <button type="button" onClick={() => onAudit(lead)} className="font-semibold text-primary hover:underline">
-            Analisar o site
-          </button>
-        )}
-        {lead.website && lead.siteKind !== "none" && (
-          <a className="font-semibold text-muted" target="_blank" rel="noreferrer" href={lead.website}>
-            Abrir {lead.siteKind === "social" ? "o perfil" : "o site"}
-          </a>
-        )}
-        <a
-          className="font-semibold text-primary"
-          target="_blank"
-          rel="noreferrer"
-          href={`https://www.google.com/search?q=${encodeURIComponent(`${lead.name} ${city} Instagram`)}`}
-        >
-          Achar Instagram
-        </a>
-        {lead.mapsUrl && (
-          <a className="font-semibold text-muted" target="_blank" rel="noreferrer" href={lead.mapsUrl}>
-            Abrir no Maps
-          </a>
-        )}
       </div>
     </article>
   );
@@ -1349,8 +1311,8 @@ export function LeadApp() {
   const [city, setCity] = useState(CITIES[0]);
   const [countryCode, setCountryCode] = useState("BR");
   const [niche, setNiche] = useState("restaurante");
-  const [quantity, setQuantity] = useState(10);
-  const [minRating, setMinRating] = useState(4);
+  const [quantity, setQuantity] = useState(30);
+  const [minRating, setMinRating] = useState(0);
   const [neighborhood, setNeighborhood] = useState("");
   const [minReviews, setMinReviews] = useState(0);
   const [mobileOnly, setMobileOnly] = useState(false);
@@ -1470,8 +1432,8 @@ export function LeadApp() {
     if (prefs) {
       setCity(prefs.city || CITIES[0]);
       setNiche(prefs.niche ?? "restaurante");
-      setQuantity(prefs.quantity || 10);
-      setMinRating(prefs.minRating ?? 4);
+      setQuantity(Math.max(10, Math.min(60, prefs.quantity || 30)));
+      setMinRating(prefs.minRating ?? 0);
       setNeighborhood(prefs.neighborhood ?? "");
       setMinReviews(prefs.minReviews ?? 0);
       setMobileOnly(Boolean(prefs.mobileOnly));
@@ -2409,7 +2371,7 @@ export function LeadApp() {
         const restored = {
           city: typeof prefs.city === "string" ? prefs.city.slice(0, 120) : CITIES[0],
           niche: typeof prefs.niche === "string" ? prefs.niche.slice(0, 80) : "restaurante",
-          quantity: Math.max(1, Math.min(60, Math.floor(Number(prefs.quantity) || 10))),
+          quantity: Math.max(10, Math.min(60, Math.floor(Number(prefs.quantity) || 30))),
           minRating: Math.max(0, Math.min(5, Number(prefs.minRating) || 0)),
           neighborhood: typeof prefs.neighborhood === "string" ? prefs.neighborhood.slice(0, 120) : "",
           minReviews: Math.max(0, Math.min(100000, Math.floor(Number(prefs.minReviews) || 0))),
@@ -2809,11 +2771,10 @@ export function LeadApp() {
               {authBusy ? "Conectando ao Google…" : "Entrar com Google"}
             </button>
             <div className="login-plan mt-5 rounded-2xl border border-primary/20 bg-primary-soft/50 p-4">
-              <p className="flex items-center gap-2 text-sm font-bold text-fg"><ShieldCheck className="size-4 text-primary" /> Plano grátis incluído</p>
-              <p className="mt-2 text-sm leading-6 text-muted">3 buscas por dia · até 5 leads por busca · 2 gerações de IA por dia · 1 prévia de site.</p>
-              <a href="/comprar" className="mt-3 inline-flex text-sm font-semibold text-primary hover:underline">Ver todos os planos</a>
+              <p className="flex items-center gap-2 text-sm font-bold text-fg"><ShieldCheck className="size-4 text-primary" /> Acesso completo nesta fase</p>
+              <p className="mt-2 text-sm leading-6 text-muted">Sem cobrança nem cotas diárias. A quantidade de resultados depende dos filtros e dos dados disponíveis no Google Places.</p>
             </div>
-            <p className="mt-5 text-center text-xs text-muted">Sem cobrança nesta fase. Planos pagos aparecem como “Em breve”.</p>
+            <p className="mt-5 text-center text-xs text-muted">Crie sua conta com e-mail e senha ou entre com Google.</p>
           </section>
         </div>
       </main>
@@ -3501,10 +3462,13 @@ export function LeadApp() {
               )}
               <div className={`space-y-3 p-4 ${card}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-display text-xl font-semibold">
-                    {shownResults.length} {shownResults.length === 1 ? "lead" : "leads"}
-                    <span className="ml-2 text-sm font-medium text-muted">{openCount} abertas agora</span>
-                  </h2>
+                  <div>
+                    <h2 className="font-display text-xl font-semibold">
+                      {shownResults.length} {shownResults.length === 1 ? "lead" : "leads"}
+                      <span className="ml-2 text-sm font-medium text-muted">{openCount} abertas agora</span>
+                    </h2>
+                    <p className="mt-1 text-xs text-muted">As fotos são fornecidas pelo Google Maps quando disponíveis para o estabelecimento.</p>
+                  </div>
                   <button type="button" onClick={keepAll} className="text-sm font-semibold text-primary hover:underline">
                     Guardar {shownResults.length === results.length ? "todos" : "filtrados"} no pipeline
                   </button>
@@ -3545,7 +3509,7 @@ export function LeadApp() {
                   Nenhum lead com esse filtro. Tire o filtro de “Abertas agora” ou limpe o texto.
                 </p>
               )}
-              <div className="grid gap-3">
+              <div className="grid gap-4 xl:grid-cols-2" aria-label="Resultados de leads">
                 {shownResults.map((lead) => (
                   <LeadCard
                     key={lead.id}
@@ -3553,6 +3517,8 @@ export function LeadApp() {
                     city={city}
                     message={message}
                     saved={savedKeys.has(lead.id) || savedKeys.has(lead.phone)}
+                    accessKey={accessKey}
+                    deviceId={deviceId}
                     onKeep={keep}
                     onAudit={setAuditLead}
                     onPrompt={promptFromLead}

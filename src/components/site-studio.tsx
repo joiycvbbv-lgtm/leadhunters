@@ -3,6 +3,8 @@ import { getLeadPhoto } from "@/lib/leads.functions";
 import {
   Check,
   CheckCircle2,
+  ChevronRight,
+  CalendarClock,
   Copy,
   Download,
   ExternalLink,
@@ -49,7 +51,7 @@ const card = "glass-panel rounded-[1.6rem]";
 const field =
   "w-full rounded-2xl border border-border bg-surface-2 px-4 py-3 text-sm text-fg outline-none placeholder:text-muted/70 focus:border-primary focus:ring-4 focus:ring-primary/10";
 const btnPrimary =
-  "inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-deep px-5 py-3 text-sm font-bold text-primary-fg shadow-[0_12px_24px_-12px_rgba(79,70,229,0.65)] transition duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 disabled:opacity-60";
+  "inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-deep px-5 py-3 text-sm font-bold text-primary-fg shadow-[0_12px_24px_-12px_rgba(23,109,168,0.32)] transition duration-200 hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 disabled:opacity-60";
 const btnGhost =
   "inline-flex items-center gap-1.5 rounded-2xl border border-border bg-surface px-3.5 py-2.5 text-sm font-semibold text-fg transition duration-200 hover:border-primary/50 hover:bg-primary-soft hover:text-primary disabled:opacity-50";
 const chip = (active: boolean) =>
@@ -58,6 +60,13 @@ const chip = (active: boolean) =>
       ? "border-primary bg-primary text-primary-fg shadow-sm"
       : "border-border bg-surface text-muted hover:border-primary/50 hover:text-fg"
   }`;
+
+const SITE_PURPOSE_OPTIONS = [
+  { purpose: "cardapio", prompt: "cardápio digital", title: "Cardápio digital", description: "Mostre pratos, preços e facilite pedidos pelo WhatsApp.", audience: "Restaurantes · cafés · delivery", icon: ImagePlus },
+  { purpose: "landing", prompt: "landing page", title: "Página de apresentação", description: "Apresente o negócio, destaque serviços e deixe o contato à mão.", audience: "Serviços · clínicas · negócios locais", icon: Globe },
+  { purpose: "catalogo", prompt: "catálogo de produtos e serviços", title: "Catálogo", description: "Organize produtos e serviços numa vitrine visual.", audience: "Lojas · profissionais · marcas", icon: Monitor },
+  { purpose: "agendamento", prompt: "site de agendamento", title: "Agendamento", description: "Explique os atendimentos e convide o cliente a marcar.", audience: "Salões · barbearias · consultórios", icon: CalendarClock },
+] as const;
 
 const ACCESS_ERRORS = ["KEY_INVALIDA", "KEY_REVOGADA", "KEY_EXPIRADA", "APARELHOS", "NAO_VINCULADO"];
 const PIX_KEY = "lh_pix_key";
@@ -560,10 +569,24 @@ export function SiteStudio({
             <p className="mx-auto max-w-2xl text-sm text-muted">Escolha um formato para orientar a estrutura e os textos. Você revisa tudo antes de publicar.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={() => chooseSitePurpose("cardapio", "cardápio digital")} className="rounded-2xl border border-border bg-surface p-5 text-left transition hover:border-primary hover:bg-primary-soft focus:outline-none focus:ring-2 focus:ring-primary"><span className="block font-semibold">Cardápio digital</span><span className="mt-1 block text-sm text-muted">Produtos, preços e pedidos por WhatsApp</span></button>
-            <button type="button" onClick={() => chooseSitePurpose("landing", "landing page")} className="rounded-2xl border border-border bg-surface p-5 text-left transition hover:border-primary hover:bg-primary-soft focus:outline-none focus:ring-2 focus:ring-primary"><span className="block font-semibold">Landing page</span><span className="mt-1 block text-sm text-muted">Apresentação do negócio com contato em destaque</span></button>
-            <button type="button" onClick={() => chooseSitePurpose("catalogo", "catálogo de produtos e serviços")} className="rounded-2xl border border-border bg-surface p-5 text-left transition hover:border-primary hover:bg-primary-soft focus:outline-none focus:ring-2 focus:ring-primary"><span className="block font-semibold">Catálogo</span><span className="mt-1 block text-sm text-muted">Vitrine organizada para mostrar opções</span></button>
-            <button type="button" onClick={() => chooseSitePurpose("agendamento", "site de agendamento")} className="rounded-2xl border border-border bg-surface p-5 text-left transition hover:border-primary hover:bg-primary-soft focus:outline-none focus:ring-2 focus:ring-primary"><span className="block font-semibold">Agendamento</span><span className="mt-1 block text-sm text-muted">Serviços e chamada para marcar horário</span></button>
+            {SITE_PURPOSE_OPTIONS.map(({ purpose, prompt, title, description, audience, icon: Icon }) => (
+              <button
+                key={purpose}
+                type="button"
+                onClick={() => chooseSitePurpose(purpose, prompt)}
+                className="group flex min-h-40 items-start gap-4 rounded-2xl border border-sky-100 bg-white p-5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:bg-sky-50/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+              >
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 transition-colors group-hover:bg-sky-600 group-hover:text-sky-50">
+                  <Icon className="size-5" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-slate-900">{title}</span>
+                  <span className="mt-1 block text-sm leading-5 text-slate-600">{description}</span>
+                  <span className="mt-3 block text-xs font-semibold text-sky-700">{audience}</span>
+                </span>
+                <ChevronRight className="mt-1 size-4 shrink-0 text-sky-600 transition-transform group-hover:translate-x-1" />
+              </button>
+            ))}
           </div>
         </section>
       ) : (
