@@ -45,7 +45,7 @@ export const authenticateGoogleSession = createServerFn({ method: "POST" })
       if (!keyId) {
         const created = await sql.query<{ id: number }>(
           "insert into access_keys (key_hash, kind, status, buyer, note, daily_limit, max_devices, plan_id) " +
-            "values ($1, 'free', 'ativa', $2, 'Plano grátis via Google', 3, 3, 'free') returning id",
+            "values ($1, 'free', 'ativa', $2, 'Acesso ilimitado via Google', 0, 0, 'free') returning id",
           [hashKey(generateKey("full")), String(user.name || email).slice(0, 200)],
         );
         keyId = created[0]?.id ?? null;
@@ -77,6 +77,11 @@ export const authenticateGoogleSession = createServerFn({ method: "POST" })
       }
       keyId = winner[0].key_id;
     }
+
+    await sql.query(
+      "update access_keys set plan_id = 'free', daily_limit = 0, max_devices = 0, valid_days = null, valid_minutes = null, activated_at = null, expires_at = null where id = $1 and status = 'ativa'",
+      [keyId],
+    );
 
     const token = issueSessionToken(keyId);
     const access = await checkAccess(token, data.deviceId, true);

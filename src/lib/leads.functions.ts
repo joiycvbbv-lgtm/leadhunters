@@ -239,7 +239,7 @@ export const searchPlaces = createServerFn({ method: "POST" })
     const access = await checkAccess(data.accessKey, data.deviceId, false);
     if (!access.ok) return { ok: false, error: access.code };
     const limit = access.info.dailyLimit;
-    const allowedQuantity = access.info.planId === "free" ? Math.min(data.quantity, 5) : data.quantity;
+    const allowedQuantity = data.quantity;
     const used = await consumeSearch(access.keyId, limit);
     if (used === null) return { ok: false, error: "LIMITE_DIARIO" };
     const area = data.neighborhood ? `${data.neighborhood}, ${data.city}` : data.city;
@@ -283,7 +283,7 @@ export const searchPlaces = createServerFn({ method: "POST" })
         take(pageResult.places, page * 20);
 
         // Busca ampla: pergunta de outros jeitos ao Google para achar empresas que a primeira busca não trouxe.
-        if (page === 0 && data.broad && access.info.planId !== "free" && leads.length < allowedQuantity) {
+        if (page === 0 && data.broad && leads.length < allowedQuantity) {
           const variants = data.niche
             ? [`${data.niche} ${area}`, `${data.niche} perto de ${area}`, `melhores ${data.niche} ${area}`]
             : [`comércio ${area}`, `serviços ${area}`];

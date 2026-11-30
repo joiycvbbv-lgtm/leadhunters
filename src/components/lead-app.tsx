@@ -1587,10 +1587,6 @@ export function LeadApp() {
   const isTest = info?.kind === "test";
 
   useEffect(() => {
-    if (info?.planId === "free" && quantity > 5) setQuantity(5);
-  }, [info?.planId, quantity]);
-
-  useEffect(() => {
     // Mantém login e painel com a mesma identidade visual.
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme, step]);
@@ -2772,7 +2768,7 @@ export function LeadApp() {
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Acesso seguro</p>
               <h1 className="mt-2 font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{authMode === "signup" ? "Crie sua conta" : "Entre no LeadHunter"}</h1>
               <p className="mt-2 max-w-md text-sm leading-6 text-muted">
-                Entre com e-mail e senha ou Google. Contas novas começam no plano grátis.
+                Entre com e-mail e senha ou Google. As contas têm acesso ilimitado às ferramentas.
               </p>
             </div>
             {authError && (
@@ -3169,11 +3165,11 @@ export function LeadApp() {
                   Escolha o segmento e a região para encontrar empresas com telefone, avaliações e presença online.
                 </p>
               </div>
-              <p className="text-xs font-semibold text-primary lg:hidden">Até {info?.planId === "free" ? 5 : 60} leads por busca · Google Places</p>
+              <p className="text-xs font-semibold text-primary lg:hidden">Até 60 resultados por consulta · Google Places</p>
               <div className="hidden grid-cols-3 gap-2 text-center lg:grid lg:min-w-[360px]">
                 <div className="rounded-2xl border border-sky-100 bg-white/90 px-2 py-3">
-                  <strong className="block text-lg font-bold text-primary">{info?.planId === "free" ? 5 : 60}</strong>
-                  <span className="text-[11px] text-muted">máx. por busca</span>
+                  <strong className="block text-lg font-bold text-primary">60</strong>
+                  <span className="text-[11px] text-muted">máx. do Google por consulta</span>
                 </div>
                 <div className="rounded-2xl border border-sky-100 bg-white/90 px-2 py-3">
                   <strong className="block text-lg font-bold text-primary">Google</strong>
@@ -3251,7 +3247,7 @@ export function LeadApp() {
                 onChange={(event) => setQuantity(Number(event.target.value))}
                 className={field}
               >
-                {QUANTITIES.filter((item) => info?.planId !== "free" || item <= 5).map((item) => (
+                {QUANTITIES.map((item) => (
                   <option key={item} value={item}>
                     {item} leads
                   </option>
@@ -3413,19 +3409,10 @@ export function LeadApp() {
                 Buscar no Google
               </button>
               {info && (
-                <div className="mt-3">
-                  <div className="mb-1 flex justify-between text-xs font-semibold text-muted">
-                    <span>Plano {info.planId === "free" ? "Grátis" : "Pro"} · buscas de hoje</span>
-                    <span>
-                      {info.usedToday}/{info.dailyLimit}
-                    </span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-primary-soft">
-                    <div
-                      className={`h-full rounded-full ${info.usedToday >= info.dailyLimit ? "bg-danger" : "bg-gradient-to-r from-sky-400 to-primary"}`}
-                      style={{ width: `${Math.min(100, Math.round((info.usedToday / Math.max(1, info.dailyLimit)) * 100))}%` }}
-                    />
-                  </div>
+                <div className="mt-3 text-xs font-semibold text-muted">
+                  {info.dailyLimit === 0
+                    ? `Acesso ilimitado · ${info.usedToday} buscas realizadas hoje`
+                    : `Buscas de hoje: ${info.usedToday} de ${info.dailyLimit}`}
                 </div>
               )}
               {recent.length > 0 && (
@@ -4273,14 +4260,14 @@ export function LeadApp() {
               <label className={btnGhost + " cursor-pointer"}>{profileBusy?"Preparando…":"Alterar foto"}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event)=>{void updateProfilePhoto(event.target.files?.[0]);event.target.value="";}}/></label>
             </div>
             <label className="block text-sm">Nome<input value={profileNameDraft} onChange={(event)=>setProfileNameDraft(event.target.value)} maxLength={100} className={field + " mt-1"}/></label><button type="button" onClick={saveProfile} className={btnPrimary}>Salvar perfil</button>
-            <div className="rounded-xl bg-surface-2 p-3 text-sm"><p className="font-semibold">Sua conta</p><p className="mt-1 text-muted">Consulte a página Planos para ver seu limite e os próximos níveis.</p></div>
+            <div className="rounded-xl bg-surface-2 p-3 text-sm"><p className="font-semibold">Acesso ilimitado</p><p className="mt-1 text-muted">Buscas, IA e criação/publicação de sites sem cotas de plano.</p></div>
             </div>
             <div className={"space-y-4 p-5 " + card}><h3 className="font-semibold">Pesquisa e aparência</h3>
               <label className="block text-sm">Cidade padrão<input value={city} onChange={(event)=>setCity(event.target.value)} placeholder="Cidade, UF" className={field + " mt-1"}/></label>
               <label className="block text-sm">Segmento padrão<select value={niche} onChange={(event)=>setNiche(event.target.value)} className={field + " mt-1"}>{ALL_NICHES.map((item)=><option key={item} value={item}>{item}</option>)}</select></label>
               <label className="block text-sm">Nota mínima<select value={minRating} onChange={(event)=>setMinRating(Number(event.target.value))} className={field + " mt-1"}>{[0,3,3.5,4,4.5].map((value)=><option key={value} value={value}>{value} estrelas</option>)}</select></label>
               <label className="block text-sm">Mínimo de avaliações<input type="number" min={0} value={minReviews} onChange={(event)=>setMinReviews(Math.max(0,Number(event.target.value)||0))} className={field + " mt-1"}/></label>
-              <label className="block text-sm">Quantidade por busca<select value={quantity} onChange={(event)=>setQuantity(Number(event.target.value))} className={field + " mt-1"}>{QUANTITIES.filter((value)=>info?.planId!=="free"||value<=5).map((value)=><option key={value} value={value}>{value} empresas</option>)}</select></label>
+              <label className="block text-sm">Quantidade por busca<select value={quantity} onChange={(event)=>setQuantity(Number(event.target.value))} className={field + " mt-1"}>{QUANTITIES.map((value)=><option key={value} value={value}>{value} empresas</option>)}</select></label>
               <label className="block text-sm">Bairro preferido<input value={neighborhood} onChange={(event)=>setNeighborhood(event.target.value)} placeholder="Opcional" className={field + " mt-1"}/></label>
               <label className="block text-sm">Presença digital<select value={siteMode} onChange={(event)=>setSiteMode(event.target.value as typeof siteMode)} className={field + " mt-1"}><option value="sem">Somente sem site</option><option value="social">Sem site ou só redes sociais</option><option value="todas">Todas as empresas</option></select></label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={broad} onChange={(event)=>setBroad(event.target.checked)} className="accent-[var(--color-primary)]"/>Ampliar termos da busca</label>
@@ -4426,7 +4413,7 @@ export function LeadApp() {
               autoFocus
             />
             {aiLeadError && <p className="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">{aiLeadError}</p>}
-            <p className="text-xs text-muted">A IA usa os dados do lead e evita afirmar fatos não confirmados. O limite diário do seu plano é aplicado.</p>
+            <p className="text-xs text-muted">A IA usa os dados do lead e evita afirmar fatos não confirmados. Seu plano não tem cota diária de geração.</p>
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" onClick={() => copyText(aiLeadDraft.text, "Mensagem copiada")} className={btnGhost}><Copy className="size-4" /> Copiar</button>
               <a
@@ -4740,9 +4727,9 @@ export function LeadApp() {
                   ["Como busco empresas?", "Na aba Buscar, escolha a cidade e o tipo de negócio e clique em buscar. Só aparecem empresas sem site cadastrado no Google."],
                   ["Quando os dados foram consultados?", "Cada cartão mostra quando o Google Places retornou os dados. Isso não confirma se o site ainda está ativo; confira o site ou o Maps antes de abordar leads antigos."],
                   ["O que é a prioridade?", "É uma nota de 0 a 100 que soma nota do Google, número de avaliações, se está aberta agora e se o telefone é celular. Serve para decidir quem chamar primeiro."],
-                  ["Por que a busca acabou?", "O plano Grátis inclui 3 buscas por dia. A barra “Buscas de hoje” mostra o uso e o limite volta amanhã."],
+                  ["Há limite de buscas?", "Sua conta não tem cota diária de buscas. O Google pode retornar menos resultados conforme a disponibilidade e os filtros da consulta."],
                   ["Meus dados ficam salvos?", "Sim, na nuvem, ligados à sua key. Você também pode baixar um backup na aba Vendas."],
-                  ["Posso usar em mais de um aparelho?", "Sim, até 3 aparelhos no plano Grátis."],
+                  ["Posso usar em mais de um aparelho?", "Sim, você pode acessar sua conta em diferentes aparelhos."],
                 ] as const
               ).map(([question, answer]) => (
                 <div key={question}>

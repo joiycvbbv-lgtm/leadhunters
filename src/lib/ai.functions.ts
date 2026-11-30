@@ -54,17 +54,16 @@ async function guardAi(auth: Auth) {
   const { getDb } = await import("./db-app.server");
   const access = await checkAccess(auth.key, auth.deviceId, false);
   if (!access.ok) return { ok: false, error: access.code as string } as const;
-  const configuredLimit = Math.max(1, Number(process.env.AI_DAILY_LIMIT) || 8);
-  // O teste gratuito pode experimentar o criador, mas com apenas uma geração por dia.
-  const limit = access.info.kind === "test" ? Math.min(1, configuredLimit) : access.info.planId === "free" ? 2 : configuredLimit;
+  // A contagem é mantida para estatísticas, sem cota diária de plano.
+  const limit = 0;
   const sql = await getDb();
   const rows = await sql.query<{ count: number }>(
     `insert into ai_usage (key_id, day, count) values ($1, (now() at time zone 'America/Sao_Paulo')::date, 1)
-     on conflict (key_id, day) do update set count = ai_usage.count + 1 where ai_usage.count < $2
+     on conflict (key_id, day) do update set count = ai_usage.count + 1 where $2 <= 0 or ai_usage.count < $2
      returning count`,
     [access.keyId, limit],
   );
-  if (!rows.length) return { ok: false, error: `Você usou as ${limit} gerações de IA de hoje. Elas voltam amanhã.` as string } as const;
+  if (!rows.length) return { ok: false, error: "Não foi possível registrar o uso da IA." as string } as const;
   return { ok: true, keyId: access.keyId, used: rows[0].count, limit } as const;
 }
 
@@ -97,7 +96,9 @@ DIREÇÃO CRIATIVA E QUALIDADE VISUAL
 - Evite fórmulas de IA: “Bem-vindo ao”, “soluções completas”, três cartões idênticos, ícones decorativos repetidos, excesso de títulos centralizados, gradientes aleatórios, slogans vazios e adjetivos sem prova.
 - Crie uma frase de destaque curta e concreta; se não houver base factual para isso, deixe vazia.
 - O texto deve ter ritmo editorial: títulos curtos, descrições naturais, sem repetir o nome da empresa em toda seção.
-- Selecione o layout mais adequado entre editorial, urbano, limpo ou vitrine e uma cor hexadecimal de seis dígitos com contraste acessível.
+- Escolha editorial, urbano, limpo ou vitrine conforme o negócio e o formato; faça essa escolha mudar de verdade a personalidade visual do site.
+- Escolha uma cor hexadecimal de seis dígitos com contraste acessível e adequada ao segmento. Evite usar azul genérico como padrão: gastronomia pode usar tons quentes, saúde pode usar azul-petróleo ou verde, beleza pode usar tons ameixa ou terrosos, barbearia pode usar carvão e cobre, e varejo pode usar um acento vivo com fundo discreto. Adapte se as observações da marca indicarem outra identidade.
+- Escreva uma tagline curta que funcione visualmente em destaque; prefira conteúdo real a preencher todos os campos.
 - Os destaques devem ser úteis para conversão, não frases genéricas. Itens e preços somente quando informados.
 - Não invente informação da empresa nem gere código HTML; o painel constrói a prévia responsiva com segurança.\n- Adapte a frase de destaque, texto e chamadas ao formato escolhido (cardapio, landing, catalogo ou agendamento).\n- Para cardápio, priorize leitura de itens e pedido. Para catálogo, organize a vitrine. Para agendamento, priorize horários e contato. Para landing, mantenha uma ação principal clara.\n- Não force itens quando o vendedor não forneceu dados suficientes; não crie seções vazias nem títulos repetidos.
 
