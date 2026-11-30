@@ -3320,3 +3320,64 @@ html[data-theme] .marketing-home summary:focus-visible { outline: 3px solid #4da
     animation-iteration-count: 1 !important; transition-duration: .01ms !important;
   }
 }
+
+
+/* Contraste refinado após converter as telas antigas para o tema claro. */
+html[data-theme] .login-story,
+html[data-theme] .login-panel {
+  color: #18344b !important;
+}
+html[data-theme] .login-story [class*="text-white"],
+html[data-theme] .login-panel [class*="text-white"] {
+  color: #254963 !important;
+}
+html[data-theme] .login-story .login-feature,
+html[data-theme] .login-story .login-demo-card {
+  border-color: #dceaf5 !important;
+  background: #f8fbfe !important;
+}
+html[data-theme] .login-panel .login-plan {
+  border-color: #d1e6f4 !important;
+  background: #edf7fd !important;
+}
+html[data-theme] .lead-app-shell [class*="text-white"],
+html[data-theme] .admin-app [class*="text-white"],
+html[data-theme] .plan-app [class*="text-white"],
+html[data-theme] .shop-app [class*="text-white"],
+html[data-theme] .site-studio [class*="text-white"] {
+  color: #254963 !important;
+}
+html[data-theme] .lead-app-shell button[class*="bg-primary"],
+html[data-theme] .lead-app-shell button[class*="from-primary"],
+html[data-theme] .lead-app-shell a[class*="bg-primary"],
+html[data-theme] .lead-app-shell a[class*="from-primary"],
+html[data-theme] .admin-app button[class*="bg-primary"],
+html[data-theme] .admin-app button[class*="from-primary"],
+html[data-theme] .plan-app button[class*="bg-primary"],
+html[data-theme] .plan-app button[class*="from-primary"],
+html[data-theme] .shop-app button[class*="bg-primary"],
+html[data-theme] .shop-app button[class*="from-primary"],
+html[data-theme] .site-studio button[class*="bg-primary"],
+html[data-theme] .site-studio button[class*="from-primary"] {
+  color: #fff !important;
+  border-color: #176da8 !important;
+  background-color: #176da8 !important;
+  background-image: linear-gradient(135deg,#37a0df,#176da8) !important;
+}
+html[data-theme] .lead-app-shell button[class*="bg-primary"] [class*="text-white"],
+html[data-theme] .lead-app-shell button[class*="from-primary"] [class*="text-white"],
+html[data-theme] .lead-app-shell a[class*="bg-primary"] [class*="text-white"],
+html[data-theme] .admin-app button[class*="bg-primary"] [class*="text-white"],
+html[data-theme] .plan-app button[class*="bg-primary"] [class*="text-white"],
+html[data-theme] .shop-app button[class*="bg-primary"] [class*="text-white"],
+html[data-theme] .site-studio button[class*="bg-primary"] [class*="text-white"] {
+  color: #fff !important;
+}
+html[data-theme] .lead-app-shell .login-switch,
+html[data-theme] .lead-app-shell [class*="text-primary"],
+html[data-theme] .admin-app [class*="text-primary"],
+html[data-theme] .plan-app [class*="text-primary"],
+html[data-theme] .shop-app [class*="text-primary"],
+html[data-theme] .site-studio [class*="text-primary"] {
+  color: #176da8 !important;
+}
