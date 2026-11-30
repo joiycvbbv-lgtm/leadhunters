@@ -576,7 +576,7 @@ export function SiteStudio({
                 onClick={() => chooseSitePurpose(purpose, prompt)}
                 className="group flex min-h-40 items-start gap-4 rounded-2xl border border-sky-100 bg-white p-5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-sky-300 hover:bg-sky-50/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
               >
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 transition-colors group-hover:bg-sky-600 group-hover:text-white">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 transition-colors group-hover:bg-sky-600 group-hover:text-sky-50">
                   <Icon className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">
