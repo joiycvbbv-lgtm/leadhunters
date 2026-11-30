@@ -115,7 +115,7 @@ const FIELD_MASK = [
   "places.googleMapsUri",
   "places.businessStatus",
   "places.currentOpeningHours",
-  "places.photos"
+  "places.photos",
   "nextPageToken",
 ].join(",");
 
