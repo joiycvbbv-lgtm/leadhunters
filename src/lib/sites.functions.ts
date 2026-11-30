@@ -46,7 +46,6 @@ const cleanSlug = (value: unknown) =>
     .replace(/[^a-z0-9-]/g, "")
     .slice(0, 60);
 
-const MAX_SITES = 30;
 const MAX_BYTES = 3_400_000;
 const ISO = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
@@ -142,12 +141,6 @@ export const publishSite = createServerFn({ method: "POST" })
       const { sanitizeSite, slugify } = await import("./site-builder");
       const access = await checkAccess(data.key, data.deviceId, false);
       if (!access.ok) return { ok: false, error: access.code };
-      if (access.info.kind === "test") {
-        return { ok: false, error: "O teste não publica sites. Acesse Planos para ver as opções." };
-      }
-      if (access.info.planId === "free" && data.kind === "final") {
-        return { ok: false, error: "O plano grátis permite criar uma prévia. A publicação estará disponível em um plano futuro." };
-      }
       const site = sanitizeSite(data.site);
       if (site.name.length < 2) return { ok: false, error: "Preencha o nome da empresa." };
       const json = JSON.stringify(site);
@@ -185,11 +178,6 @@ export const publishSite = createServerFn({ method: "POST" })
         }
       }
 
-      const count = await sql.query<{ n: number }>("select count(*) as n from sites where key_id = $1", [access.keyId]);
-      const siteLimit = access.info.planId === "free" ? 1 : MAX_SITES;
-      if ((count[0]?.n ?? 0) >= siteLimit) {
-        return { ok: false, error: `Você chegou ao limite de ${siteLimit} site(s) deste plano. Acesse Planos para conhecer as próximas opções.` };
-      }
       const { randomInt } = await import("node:crypto");
       const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
       for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -340,9 +328,6 @@ export const setSiteMode = createServerFn({ method: "POST" })
     const { getDb } = await import("./db-app.server");
     const access = await checkAccess(data.key, data.deviceId, false);
     if (!access.ok) return { ok: false, error: access.code };
-    if (access.info.planId === "free" && data.kind === "final") {
-      return { ok: false, error: "O plano Grátis permite uma prévia, sem publicação final." };
-    }
     const sql = await getDb();
     await sql.query(
       `update sites set kind = $3, indexable = $4, updated_at = now(),
