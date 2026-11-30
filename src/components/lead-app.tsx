@@ -814,11 +814,13 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
   accessKey,
   deviceId,
   className = "size-16",
+  showEmptyLabel = false,
 }: {
   lead: Pick<SavedLead, "id" | "name" | "placeId" | "observedAt" | "mapsUrl" | "photoUrl" | "photoAttribution">;
   accessKey: string;
   deviceId: string;
   className?: string;
+  showEmptyLabel?: boolean;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const requestedRef = useRef(false);
@@ -898,7 +900,10 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
       ) : loading ? (
         <Loader2 className="absolute inset-0 m-auto size-5 animate-spin text-primary" aria-label="Carregando foto" />
       ) : (
-        <Building2 className="absolute inset-0 m-auto size-7 text-primary/55" aria-hidden="true" />
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-sky-50 via-white to-sky-100">
+          <Building2 className="size-7 text-sky-500/70" aria-hidden="true" />
+          {showEmptyLabel && <span className="px-2 text-center text-[10px] font-semibold text-sky-800">Foto indisponível</span>}
+        </div>
       )}
     </div>
   );
@@ -933,6 +938,7 @@ const LeadCard = memo(function LeadCard({
           accessKey={accessKey}
           deviceId={deviceId}
           className="size-36 shrink-0 rounded-none border-0 sm:size-40 sm:rounded-l-2xl sm:rounded-r-none"
+          showEmptyLabel
         />
         <div className="min-w-0 flex-1 p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -942,8 +948,12 @@ const LeadCard = memo(function LeadCard({
             </div>
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
               <Star className="size-3.5 fill-amber-400 text-amber-500" />
-              {lead.rating || "—"}
-              <span className="font-medium text-amber-700">({lead.reviews})</span>
+              {lead.rating > 0 ? (
+                <>
+                  <span>{lead.rating.toFixed(1)}</span>
+                  <span className="font-medium text-amber-700">· {lead.reviews.toLocaleString("pt-BR")} avaliações</span>
+                </>
+              ) : <span className="font-medium text-amber-800">Sem avaliações</span>}
             </span>
           </div>
           <p className="mt-3 flex items-start gap-2 text-sm leading-5 text-slate-600">
@@ -968,7 +978,6 @@ const LeadCard = memo(function LeadCard({
             )}
             <ObservationBadge observedAt={lead.observedAt} />
           </div>
-          <p className="mt-3 text-xs text-slate-500">Sugestão geral: melhor horário para contato — {bestContactTime(lead.category)}.</p>
         </div>
       </div>
 
