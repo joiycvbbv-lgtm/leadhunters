@@ -318,7 +318,12 @@ export const searchPlaces = createServerFn({ method: "POST" })
 
 
 export type LeadPhotoLookup =
-  | { ok: true; photoUrl: string | null; photoAttribution: { label: string; url: string | null } | null }
+  | {
+      ok: true;
+      photoUrl: string | null;
+      photoAttribution: { label: string; url: string | null } | null;
+      reason?: string;
+    }
   | { ok: false; error: string };
 
 /** Busca a foto atual quando um lead salvo precisa de imagem. Não guarda nomes nem arquivos do Google. */
@@ -330,9 +335,9 @@ export const getLeadPhoto = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }): Promise<LeadPhotoLookup> => {
     const apiKey = getPlacesKey();
-    if (!apiKey) return { ok: false, error: "FOTO_INDISPONIVEL" };
+    if (!apiKey) return { ok: false, error: "PHOTO_KEY_MISSING" };
     if (!/^[A-Za-z0-9_-]{1,255}$/.test(data.placeId)) {
-      return { ok: true, photoUrl: null, photoAttribution: null };
+      return { ok: true, photoUrl: null, photoAttribution: null, reason: "INVALID_PLACE_ID" };
     }
     const { checkAccess } = await import("./keys.server");
     const access = await checkAccess(data.key, data.deviceId, false);
@@ -346,7 +351,12 @@ export const getLeadPhoto = createServerFn({ method: "POST" })
       });
       if (!detailsResponse.ok) {
         console.warn("[lead-photo] Google Place Details failed", detailsResponse.status);
-        return { ok: true, photoUrl: null, photoAttribution: null };
+        return {
+          ok: true,
+          photoUrl: null,
+          photoAttribution: null,
+          reason: `GOOGLE_PLACE_DETAILS_${detailsResponse.status}`,
+        };
       }
       const details = (await detailsResponse.json().catch(() => null)) as {
         photos?: Array<{
@@ -357,44 +367,17 @@ export const getLeadPhoto = createServerFn({ method: "POST" })
       const photo = details?.photos?.[0];
       const name = String(photo?.name ?? "");
       if (!/^places\/[^/]+\/photos\/[^/]+$/.test(name)) {
-        return { ok: true, photoUrl: null, photoAttribution: null };
+        return { ok: true, photoUrl: null, photoAttribution: null, reason: "PLACE_HAS_NO_PHOTO" };
       }
 
-      const resourcePath = name.split("/").map((segment) => encodeURIComponent(segment)).join("/");
-      const mediaUrl = new URL(`https://places.googleapis.com/v1/${resourcePath}/media`);
-      mediaUrl.searchParams.set("maxWidthPx", "720");
-      mediaUrl.searchParams.set("skipHttpRedirect", "true");
-      mediaUrl.searchParams.set("key", apiKey);
-      const mediaResponse = await fetch(mediaUrl, {
-        headers: { Accept: "application/json", "X-Goog-Api-Key": apiKey },
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!mediaResponse.ok) {
-        console.warn("[lead-photo] Google Place Photos failed", mediaResponse.status);
-        return { ok: true, photoUrl: null, photoAttribution: null };
-      }
-
-      const media = (await mediaResponse.json().catch(() => null)) as { photoUri?: unknown } | null;
-      const photoUri = typeof media?.photoUri === "string" ? media.photoUri : "";
-      let imageUrl: URL;
-      try {
-        imageUrl = new URL(photoUri);
-      } catch {
-        return { ok: true, photoUrl: null, photoAttribution: null };
-      }
-      const host = imageUrl.hostname.toLowerCase();
-      if (
-        imageUrl.protocol !== "https:" ||
-        !(host === "googleusercontent.com" || host.endsWith(".googleusercontent.com"))
-      ) {
-        console.warn("[lead-photo] Google returned an unexpected photo URL");
-        return { ok: true, photoUrl: null, photoAttribution: null };
-      }
-
+      const photoExpires = Date.now() + 24 * 60 * 60 * 1000;
+      const { signPlacePhoto } = await import("./place-photo-signature.server");
+      const signature = signPlacePhoto(name, photoExpires, apiKey);
+      const photoUrl = `/api/place-photo?name=${encodeURIComponent(name)}&expires=${photoExpires}&signature=${signature}`;
       const attribution = photo?.authorAttributions?.[0];
       return {
-        // O Google entrega uma URL temporária da imagem. Ela não é salva no lead.
-        photoUrl: imageUrl.href,
+        // Os resultados e os cartões do CRM usam o mesmo proxy de imagem do Google.
+        photoUrl,
         photoAttribution: attribution?.displayName
           ? { label: attribution.displayName.slice(0, 120), url: attribution.uri || null }
           : null,
@@ -402,7 +385,7 @@ export const getLeadPhoto = createServerFn({ method: "POST" })
       };
     } catch {
       console.warn("[lead-photo] Photo lookup request failed");
-      return { ok: true, photoUrl: null, photoAttribution: null };
+      return { ok: true, photoUrl: null, photoAttribution: null, reason: "PHOTO_LOOKUP_FAILED" };
     }
   });
 
