@@ -62,28 +62,47 @@ export const Route = createFileRoute("/api/place-photo")({
             return imageResponse(502);
           }
 
+          const mediaType = (photoResponse.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+          if (mediaType.startsWith("image/") && photoResponse.body) {
+            return new Response(photoResponse.body, {
+              headers: {
+                "Content-Type": mediaType,
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+              },
+            });
+          }
+
           const photoPayload = (await photoResponse.json().catch(() => null)) as { photoUri?: unknown } | null;
           if (typeof photoPayload?.photoUri !== "string") {
             console.warn("[place-photo] Google photo response did not include a photo URI");
             return imageResponse(502);
           }
 
+          const isGooglePhotoUrl = (url: URL) => {
+            const host = url.hostname.toLowerCase();
+            return url.protocol === "https:" &&
+              (host === "googleusercontent.com" || host.endsWith(".googleusercontent.com"));
+          };
           const imageUrl = new URL(photoPayload.photoUri);
-          const host = imageUrl.hostname.toLowerCase();
-          if (
-            imageUrl.protocol !== "https:" ||
-            !(host === "googleusercontent.com" || host.endsWith(".googleusercontent.com"))
-          ) {
+          if (!isGooglePhotoUrl(imageUrl)) {
             console.warn("[place-photo] Google returned an unexpected photo host");
             return imageResponse(502);
           }
 
           const upstream = await fetch(imageUrl, {
             headers: { Accept: "image/*" },
+            redirect: "follow",
             signal: AbortSignal.timeout(10_000),
           });
-          const contentType = upstream.headers.get("content-type") || "";
-          if (!upstream.ok || !contentType.startsWith("image/") || !upstream.body) {
+          const finalImageUrl = new URL(upstream.url);
+          const contentType = (upstream.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+          if (
+            !upstream.ok ||
+            !isGooglePhotoUrl(finalImageUrl) ||
+            !contentType.startsWith("image/") ||
+            !upstream.body
+          ) {
             console.warn("[place-photo] Google image download failed", upstream.status);
             return imageResponse(502);
           }
