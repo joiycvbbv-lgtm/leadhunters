@@ -1506,7 +1506,7 @@ export function LeadApp() {
   const [meta, setMeta] = useState("");
   const [results, setResults] = useState<Lead[]>([]);
   const [pipeline, setPipeline] = useState<SavedLead[]>([]);
-  const [filter, setFilter] = useState<Status | "todos" | "retornos">("todos");
+  const [filter, setFilter] = useState<Status | "todos" | "retornos" | "sem-site" | "redes">("todos");
   const [openOnly, setOpenOnly] = useState(false);
   const [sort, setSort] = useState<"padrao" | "prioridade" | "nota" | "avaliacoes" | "abertas">("padrao");
   const [view, setView] = useState<"lista" | "quadro">("lista");
@@ -1521,6 +1521,7 @@ export function LeadApp() {
   const [goal, setGoal] = useState(0);
   const [recent, setRecent] = useState<RecentSearch[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkFollowUpDate, setBulkFollowUpDate] = useState("");
   const [aiLeadDraft, setAiLeadDraft] = useState<{ lead: SavedLead; text: string } | null>(null);
   const [aiLeadBusyId, setAiLeadBusyId] = useState("");
   const [aiLeadError, setAiLeadError] = useState("");
@@ -1988,7 +1989,9 @@ export function LeadApp() {
     const list = pipeline.filter((row) => {
       if (filter === "retornos") {
         if (!row.followUp || row.followUp > today || row.status === "fechado" || row.status === "perdido") return false;
-      } else if (filter !== "todos" && row.status !== filter) return false;
+      } else if (filter === "sem-site" && row.siteKind !== "none") return false;
+      else if (filter === "redes" && row.siteKind !== "social") return false;
+      else if (filter !== "todos" && filter !== "sem-site" && filter !== "redes" && row.status !== filter) return false;
       if (tempFilter !== "todas" && row.temp !== tempFilter) return false;
       if (!q) return true;
       return `${row.name} ${row.phone} ${row.city} ${row.notes}`.toLowerCase().includes(q);
@@ -2385,6 +2388,33 @@ export function LeadApp() {
     setPipeline((rows) => rows.map((row) => (ids.has(row.id) ? applyStatus(row, status) : row)));
     notify(`${ids.size} lead(s) movidos`);
     setSelected(new Set());
+  }
+
+  function bulkScheduleFollowUp() {
+    if (!bulkFollowUpDate) {
+      notify("Escolha a data do retorno.");
+      return;
+    }
+    const ids = new Set(
+      pipelineRef.current
+        .filter((row) => selected.has(row.id) && row.status !== "fechado" && row.status !== "perdido")
+        .map((row) => row.id),
+    );
+    if (!ids.size) {
+      notify("Selecione pelo menos um lead ativo.");
+      return;
+    }
+    const label = brDate(bulkFollowUpDate);
+    setPipeline((rows) =>
+      rows.map((row) =>
+        ids.has(row.id)
+          ? addHistory({ ...row, followUp: bulkFollowUpDate }, `Retorno marcado para ${label} (ação em lote)`)
+          : row,
+      ),
+    );
+    setSelected(new Set());
+    setBulkFollowUpDate("");
+    notify(`${ids.size} retorno(s) agendado(s) para ${label}`);
   }
 
   function bulkRemove() {
@@ -3890,6 +3920,12 @@ export function LeadApp() {
             <button type="button" onClick={() => setFilter("retornos")} className={chip(filter === "retornos")}>
               Retornos ({dueCount})
             </button>
+            <button type="button" onClick={() => setFilter("sem-site")} className={chip(filter === "sem-site")}>
+              Sem site ({pipeline.filter((row) => row.siteKind === "none").length})
+            </button>
+            <button type="button" onClick={() => setFilter("redes")} className={chip(filter === "redes")}>
+              Só redes ({pipeline.filter((row) => row.siteKind === "social").length})
+            </button>
             {STATUSES.map((status) => (
               <button
                 key={status.id}
@@ -3927,6 +3963,25 @@ export function LeadApp() {
                       </option>
                     ))}
                   </select>
+                  <label className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-2.5 py-1 text-xs font-medium">
+                    Retorno
+                    <input
+                      type="date"
+                      value={bulkFollowUpDate}
+                      min={today}
+                      onChange={(event) => setBulkFollowUpDate(event.target.value)}
+                      aria-label="Data do retorno para os leads selecionados"
+                      className="min-w-0 bg-transparent text-sm outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={bulkScheduleFollowUp}
+                    disabled={!bulkFollowUpDate}
+                    className={btnPrimary + " disabled:pointer-events-none disabled:opacity-50"}
+                  >
+                    <CalendarClock className="size-4" /> Agendar retorno
+                  </button>
                   <button
                     type="button"
                     onClick={() => exportCsv(pipeline.filter((row) => selected.has(row.id)))}
