@@ -809,9 +809,11 @@ function SkeletonCards() {
   );
 }
 
-const MAX_CONCURRENT_PLACE_PHOTO_REQUESTS = 2;
+const MAX_CONCURRENT_PLACE_PHOTO_REQUESTS = 1;
+const PLACE_PHOTO_REQUEST_INTERVAL_MS = 650;
 const placePhotoWaiters: Array<() => void> = [];
 let activePlacePhotoRequests = 0;
+let nextPlacePhotoRequestAt = 0;
 let placePhotoCooldownUntil = 0;
 const PLACE_PHOTO_COOLDOWN_MS = 30_000;
 
@@ -819,13 +821,17 @@ function acquirePlacePhotoSlot(): Promise<() => void> {
   return new Promise((resolve) => {
     const start = () => {
       activePlacePhotoRequests += 1;
-      let released = false;
-      resolve(() => {
-        if (released) return;
-        released = true;
-        activePlacePhotoRequests = Math.max(0, activePlacePhotoRequests - 1);
-        placePhotoWaiters.shift()?.();
-      });
+      const wait = Math.max(0, nextPlacePhotoRequestAt - Date.now());
+      setTimeout(() => {
+        nextPlacePhotoRequestAt = Date.now() + PLACE_PHOTO_REQUEST_INTERVAL_MS;
+        let released = false;
+        resolve(() => {
+          if (released) return;
+          released = true;
+          activePlacePhotoRequests = Math.max(0, activePlacePhotoRequests - 1);
+          placePhotoWaiters.shift()?.();
+        });
+      }, wait);
     };
     if (activePlacePhotoRequests < MAX_CONCURRENT_PLACE_PHOTO_REQUESTS) start();
     else placePhotoWaiters.push(start);
@@ -1027,9 +1033,11 @@ const SavedLeadPhoto = memo(function SavedLeadPhoto({
               ? "Acesso necessário"
               : photoError
                 ? "Falha ao carregar foto"
-                : photoUrl && !nearViewport
-                  ? "Foto carregará ao aparecer"
-                  : "Foto indisponível";
+                : !photoUrl && lookupWhenMissing && !nearViewport
+                  ? "Foto será buscada ao aparecer"
+                  : photoUrl && !nearViewport
+                    ? "Foto carregará ao aparecer"
+                    : "Foto indisponível";
 
   return (
     <div ref={frameRef} className={`saved-lead-photo relative shrink-0 overflow-hidden rounded-xl border border-border bg-primary-soft ${className}`}>
@@ -1109,6 +1117,7 @@ const LeadCard = memo(function LeadCard({
           deviceId={deviceId}
           className="size-36 shrink-0 rounded-none border-0 sm:size-40 sm:rounded-l-2xl sm:rounded-r-none"
           showEmptyLabel
+          lookupWhenMissing
         />
         <div className="min-w-0 flex-1 p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
