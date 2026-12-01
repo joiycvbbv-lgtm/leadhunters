@@ -1521,6 +1521,7 @@ export function LeadApp() {
   const [goal, setGoal] = useState(0);
   const [recent, setRecent] = useState<RecentSearch[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkFollowUpDate, setBulkFollowUpDate] = useState("");
   const [aiLeadDraft, setAiLeadDraft] = useState<{ lead: SavedLead; text: string } | null>(null);
   const [aiLeadBusyId, setAiLeadBusyId] = useState("");
   const [aiLeadError, setAiLeadError] = useState("");
@@ -2385,6 +2386,33 @@ export function LeadApp() {
     setPipeline((rows) => rows.map((row) => (ids.has(row.id) ? applyStatus(row, status) : row)));
     notify(`${ids.size} lead(s) movidos`);
     setSelected(new Set());
+  }
+
+  function bulkScheduleFollowUp() {
+    if (!bulkFollowUpDate) {
+      notify("Escolha a data do retorno.");
+      return;
+    }
+    const ids = new Set(
+      pipelineRef.current
+        .filter((row) => selected.has(row.id) && row.status !== "fechado" && row.status !== "perdido")
+        .map((row) => row.id),
+    );
+    if (!ids.size) {
+      notify("Selecione pelo menos um lead ativo.");
+      return;
+    }
+    const label = brDate(bulkFollowUpDate);
+    setPipeline((rows) =>
+      rows.map((row) =>
+        ids.has(row.id)
+          ? addHistory({ ...row, followUp: bulkFollowUpDate }, `Retorno marcado para ${label} (ação em lote)`)
+          : row,
+      ),
+    );
+    setSelected(new Set());
+    setBulkFollowUpDate("");
+    notify(`${ids.size} retorno(s) agendado(s) para ${label}`);
   }
 
   function bulkRemove() {
@@ -3927,6 +3955,25 @@ export function LeadApp() {
                       </option>
                     ))}
                   </select>
+                  <label className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-2.5 py-1 text-xs font-medium">
+                    Retorno
+                    <input
+                      type="date"
+                      value={bulkFollowUpDate}
+                      min={today}
+                      onChange={(event) => setBulkFollowUpDate(event.target.value)}
+                      aria-label="Data do retorno para os leads selecionados"
+                      className="min-w-0 bg-transparent text-sm outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={bulkScheduleFollowUp}
+                    disabled={!bulkFollowUpDate}
+                    className={btnPrimary + " disabled:pointer-events-none disabled:opacity-50"}
+                  >
+                    <CalendarClock className="size-4" /> Agendar retorno
+                  </button>
                   <button
                     type="button"
                     onClick={() => exportCsv(pipeline.filter((row) => selected.has(row.id)))}
