@@ -1506,7 +1506,7 @@ export function LeadApp() {
   const [meta, setMeta] = useState("");
   const [results, setResults] = useState<Lead[]>([]);
   const [pipeline, setPipeline] = useState<SavedLead[]>([]);
-  const [filter, setFilter] = useState<Status | "todos" | "retornos">("todos");
+  const [filter, setFilter] = useState<Status | "todos" | "retornos" | "sem-site" | "redes">("todos");
   const [openOnly, setOpenOnly] = useState(false);
   const [sort, setSort] = useState<"padrao" | "prioridade" | "nota" | "avaliacoes" | "abertas">("padrao");
   const [view, setView] = useState<"lista" | "quadro">("lista");
@@ -1989,7 +1989,9 @@ export function LeadApp() {
     const list = pipeline.filter((row) => {
       if (filter === "retornos") {
         if (!row.followUp || row.followUp > today || row.status === "fechado" || row.status === "perdido") return false;
-      } else if (filter !== "todos" && row.status !== filter) return false;
+      } else if (filter === "sem-site" && row.siteKind !== "none") return false;
+      else if (filter === "redes" && row.siteKind !== "social") return false;
+      else if (filter !== "todos" && filter !== "sem-site" && filter !== "redes" && row.status !== filter) return false;
       if (tempFilter !== "todas" && row.temp !== tempFilter) return false;
       if (!q) return true;
       return `${row.name} ${row.phone} ${row.city} ${row.notes}`.toLowerCase().includes(q);
@@ -3917,6 +3919,12 @@ export function LeadApp() {
             </button>
             <button type="button" onClick={() => setFilter("retornos")} className={chip(filter === "retornos")}>
               Retornos ({dueCount})
+            </button>
+            <button type="button" onClick={() => setFilter("sem-site")} className={chip(filter === "sem-site")}>
+              Sem site ({pipeline.filter((row) => row.siteKind === "none").length})
+            </button>
+            <button type="button" onClick={() => setFilter("redes")} className={chip(filter === "redes")}>
+              Só redes ({pipeline.filter((row) => row.siteKind === "social").length})
             </button>
             {STATUSES.map((status) => (
               <button
